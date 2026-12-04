@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { buildIndex } from '../src/projector.ts'
+import { buildIndex, seek } from '../src/projector.ts'
 import { buildStatsReport, makePaint, renderEvent, renderStats } from '../src/report.ts'
 import type { Event } from '../src/schema.ts'
 
@@ -58,4 +58,89 @@ test('浏览器工具瀑布: 未知与等待均有文字且不使用失败样式
     if (ok === false) assert.match(html, /is-fail/)
     else assert.doesNotMatch(html, /is-fail/)
   }
+})
+
+for (const ok of [true, false, undefined]) {
+  test(`浏览器瀑布: 无新调用时跨越返回边界更新 ${String(ok)} 结果`, () => {
+    const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
+    const render = source.match(/function renderWaterfall\([\s\S]*?\n\}/)![0]
+    const signatures = new Map<string, string>()
+    const element = { innerHTML: '', textContent: '', scrollTop: 0, scrollHeight: 0 }
+    const context = {
+      dataReady: true, revealMode: () => true, currentT: 50, view: { from: 0, to: 1000 }, onlyFail: false, wfTool: null,
+      spans: [{ call: 'c', tool: 'shell', summary: 'run', start: 0, end: 100, ok }],
+      meta: { duration: 1000 }, intersects: () => true,
+      unchanged: (key: string, value: string) => {
+        if (signatures.get(key) === value) return true
+        signatures.set(key, value)
+        return false
+      },
+      renderLegend() {}, WF_LIMIT: 240, WF_ROW_H: 20, isFullWindow: () => true, fmtDur: String, $: () => element,
+      wfBound: true, following: false, wfRows: [] as Array<{ end: number | null; ok?: boolean }>, paintWaterfallWindow() {},
+    }
+    runInNewContext(render + '\nrenderWaterfall()', context)
+    assert.equal(context.wfRows[0]!.end, null)
+    assert.equal(context.wfRows[0]!.ok, undefined)
+    context.currentT = 200
+    runInNewContext(render + '\nrenderWaterfall()', context)
+    assert.equal(context.wfRows[0]!.end, 100)
+    assert.equal(context.wfRows[0]!.ok, ok)
+    context.currentT = 50
+    runInNewContext(render + '\nrenderWaterfall()', context)
+    assert.equal(context.wfRows[0]!.end, null)
+  })
+}
+
+test('浏览器瀑布: onlyFail 在返回后显示失败，倒带后隐藏失败', () => {
+  const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
+  const render = source.match(/function renderWaterfall\([\s\S]*?\n\}/)![0]
+  const signatures = new Map<string, string>()
+  const element = { innerHTML: '', textContent: '', scrollTop: 0, scrollHeight: 0 }
+  const context = {
+    dataReady: true, revealMode: () => true, currentT: 50, view: { from: 0, to: 1000 }, onlyFail: true, wfTool: null,
+    spans: [{ call: 'c', tool: 'shell', summary: 'run', start: 0, end: 100, ok: false }],
+    meta: { duration: 1000 }, intersects: () => true,
+    unchanged: (key: string, value: string) => {
+      if (signatures.get(key) === value) return true
+      signatures.set(key, value)
+      return false
+    },
+    renderLegend() {}, WF_LIMIT: 240, WF_ROW_H: 20, isFullWindow: () => true, fmtDur: String, $: () => element, icon: () => '',
+    wfBound: true, following: false, wfRows: [] as Array<{ end: number | null; ok?: boolean }>, paintWaterfallWindow() {},
+  }
+  runInNewContext(render + '\nrenderWaterfall()', context)
+  assert.equal(context.wfRows.length, 0)
+  context.currentT = 200
+  runInNewContext(render + '\nrenderWaterfall()', context)
+  assert.equal(context.wfRows.length, 1)
+  assert.equal(context.wfRows[0]!.ok, false)
+  context.currentT = 50
+  runInNewContext(render + '\nrenderWaterfall()', context)
+  assert.equal(context.wfRows.length, 0)
+})
+
+test('浏览器 KPI: 超过 2500 跨度时等待数仍来自完整前缀，倒带后也准确', () => {
+  const rows: Array<{ kind: Event['kind']; call: string; data: Event['data'] }> = [
+    { kind: 'tool.call', call: 'old-pending', data: { tool: 'shell' } },
+  ]
+  for (let i = 0; i < 2500; i++) rows.push(
+    { kind: 'tool.call', call: `c${i}`, data: { tool: 'shell' } },
+    { kind: 'tool.result', call: `c${i}`, data: { ok: true } },
+  )
+  const events: Event[] = rows.map((row, seq) => ({ v: 1, seq, t: seq, run: 'r', session: 's', agent: 'a', ...row }))
+  const ix = buildIndex(events)
+  const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
+  const render = source.match(/function renderKpis\([\s\S]*?\n\}/)![0]
+  const element = { innerHTML: '' }
+  const context = {
+    state: seek(ix, ix.duration), spans: ix.spans.slice(-2500), currentT: ix.duration,
+    meta: { duration: ix.duration, checkpoints: ix.checkpoints.length }, revealMode: () => true, unchanged: () => false,
+    idleRatio: () => null, fmtSpan: String, fmtT1: String, fmtDur: String, fmtTok: String, esc: String, $: () => element,
+  }
+  runInNewContext(render + '\nrenderKpis()', context)
+  assert.match(element.innerHTML, /等待 1/)
+  context.currentT = 0
+  context.state = seek(ix, 0)
+  runInNewContext(render + '\nrenderKpis()', context)
+  assert.match(element.innerHTML, /成功 0.*等待 1/)
 })

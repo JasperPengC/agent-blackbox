@@ -1395,7 +1395,7 @@ function renderKpis() {
     st.toolFails,
     st.toolSuccesses,
     st.toolUnknowns,
-    spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length,
+    st.toolPending,
     st.blockedMs,
     st.tokens,
     meta?.duration,
@@ -1435,9 +1435,9 @@ function renderKpis() {
     {
       k: '工具调用',
       v: String(st.toolCalls),
-      s: `成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length}`,
+      s: `成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${st.toolPending}`,
       bad: st.toolFails > 0,
-      tip: `工具调用总数；成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length}；只有明确成功与失败的返回可用于成功率`,
+      tip: `工具调用总数；成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${st.toolPending}；只有明确成功与失败的返回可用于成功率`,
     },
     {
       k: '阻塞',
@@ -1808,9 +1808,8 @@ function renderWaterfall() {
     wfTool,
     meta?.duration,
     reveal ? inView.length : -1,
-    // 工具完成时 end 会变：取尾部若干项的 end，避免"完成状态不更新"
-    spans.slice(-40).map((x) => x.end ?? -1).join(','),
-    spans.slice(-40).map((x) => x.ok).join(','),
+    // 回放越过返回时间时，使用已揭示跨度的状态使完成与失败过滤更新。
+    inView.map((s) => [s.call, s.start, s.end, s.ok]),
   ])
   if (unchanged('waterfall', wfSig)) return
   renderLegend(inView)

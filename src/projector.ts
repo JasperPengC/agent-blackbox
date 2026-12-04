@@ -97,6 +97,8 @@ export type Stats = {
   toolSuccesses: number
   toolFails: number
   toolUnknowns: number
+  /** 当前事件前缀中已观察到调用、尚未观察到配对返回的工具数。 */
+  toolPending: number
   edges: number
   errors: number
   files: number
@@ -117,6 +119,8 @@ export type RunState = {
   order: string[]
   edges: EdgeState[]
   stats: Stats
+  /** 以 session/call 组合为键，跟随检查点保存开放调用，避免展示分页影响统计。 */
+  pendingCalls: Record<string, true>
   files: Record<string, { edits: number; added: number; removed: number }>
   /** 最近 N 条事件，UI 时间轴上的"正在发生"用它，避免前端自己算 */
   recent: Event[]
@@ -140,6 +144,7 @@ export function initialState(runId = 'run'): RunState {
       toolSuccesses: 0,
       toolFails: 0,
       toolUnknowns: 0,
+      toolPending: 0,
       edges: 0,
       errors: 0,
       files: 0,
@@ -147,6 +152,7 @@ export function initialState(runId = 'run'): RunState {
       costUsd: 0,
       blockedMs: 0,
     },
+    pendingCalls: {},
     files: {},
     recent: [],
   }
@@ -343,6 +349,13 @@ export function reduce(s: RunState, e: Event): void {
       if (!agent) break
       agent.calls++
       s.stats.toolCalls++
+      if (e.call) {
+        const key = JSON.stringify([e.session, e.call])
+        if (!s.pendingCalls[key]) {
+          s.pendingCalls[key] = true
+          s.stats.toolPending++
+        }
+      }
       agent.tool = asStr(d['tool'], 'tool')
       agent.call = e.call ?? asStr(d['call'])
       transition(agent, 'tool', e.t)
@@ -350,6 +363,13 @@ export function reduce(s: RunState, e: Event): void {
     }
     case 'tool.result': {
       if (!agent) break
+      if (e.call) {
+        const key = JSON.stringify([e.session, e.call])
+        if (s.pendingCalls[key]) {
+          delete s.pendingCalls[key]
+          s.stats.toolPending--
+        }
+      }
       if (d['ok'] === true) {
         agent.successes++
         s.stats.toolSuccesses++

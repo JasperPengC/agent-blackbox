@@ -24,7 +24,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { cacheKey, type CacheOptions } from './event-cache.ts'
 import type { SourceSession } from './sources.ts'
 
-const SNAPSHOT_VERSION = 2 // 三态工具统计与未知跨度
+const SNAPSHOT_VERSION = 3 // 完整前缀等待统计与开放调用状态
 const QUIET_MS = 30_000
 
 export type SnapshotQuery = {
