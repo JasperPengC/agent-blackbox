@@ -11,6 +11,7 @@ import { getSessionEvents } from '../src/session-source.ts'
 import { cacheKey, readEvents } from '../src/event-cache.ts'
 import { DEFAULT_SNAPSHOT_QUERY, readSnapshot, writeSnapshot } from '../src/snapshot-cache.ts'
 import { buildIndex, seek } from '../src/projector.ts'
+import { createDiagnostics } from '../src/diagnostics.ts'
 
 test('三态结果: 解码缓存、总览缓存与首屏快照往返保持未知和等待', () => {
   const root = mkdtempSync(join(tmpdir(), 'bb-outcome-cache-'))
@@ -83,3 +84,35 @@ test('三态结果: 解码缓存、总览缓存与首屏快照往返保持未知
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+for (const kind of ['events', 'snapshot'] as const) {
+  test(`调用与序号语义：旧 v5 ${kind} 缓存不能恢复过期投影`, () => {
+    const root = mkdtempSync(join(tmpdir(), 'bb-old-semantics-cache-'))
+    const envKey = kind === 'events' ? 'BLACKBOX_EVENT_CACHE' : 'BLACKBOX_SNAPSHOT_CACHE'
+    const old = process.env[envKey]
+    process.env[envKey] = root
+    try {
+      const session = {
+        runtime: 'codex' as const, adapter: 'codex-session', sessionId: 's', project: 'synthetic',
+        file: join(root, 'synthetic.jsonl'), format: 'jsonl' as const, size: 1, mtime: Date.now() - 300_000,
+      }
+      const opts = { full: false, tailBytes: 8 * 1024 * 1024 }
+      const event = { v: 1, seq: 0, t: 1000, run: 'r', session: 's', agent: 'a', kind: 'error', data: {} }
+      const payload = kind === 'events'
+        ? { v: 5, events: [event], diagnostics: createDiagnostics(false) }
+        : {
+          v: 5, duration: 1000, query: DEFAULT_SNAPSHOT_QUERY,
+          meta: { failureCount: 1, tools: { wrongTool: { fails: 1 } } }, series: { buckets: [] },
+          state: { state: { seq: Number.MAX_SAFE_INTEGER }, attribution: {} },
+          spans: { from: 0, to: 1000, count: 1, spans: [{ call: 'shared', agent: 'same-name', end: null }] },
+          events: { from: 0, to: 1000, count: 1, events: [event] },
+        }
+      writeFileSync(join(root, `${cacheKey(session, opts, kind === 'events' ? '' : 'snapshot')}.json.gz`), gzipSync(JSON.stringify(payload)))
+      assert.equal(kind === 'events' ? readEvents(session, opts) : readSnapshot(session, opts), undefined)
+    } finally {
+      if (old === undefined) delete process.env[envKey]
+      else process.env[envKey] = old
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+}

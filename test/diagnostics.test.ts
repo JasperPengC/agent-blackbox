@@ -36,7 +36,9 @@ for (const [name, initialSeq, degraded, finalSeq] of [
     writeFileSync(file, row(initialSeq) + '\n')
     const source = openSessionSource(file, true)
     try {
-      assert.equal(source.reload().events[0]?.seq, initialSeq)
+      const first = source.reload().events[0]!
+      assert.equal(first.seq, 0)
+      assert.equal(first.sourceSeq ?? first.seq, initialSeq)
       appendFileSync(file, degraded + '\n')
       const afterRaw = source.reload()
       assert.equal(afterRaw.events.filter((event) => event.kind === 'raw').length, 1)
@@ -47,7 +49,7 @@ for (const [name, initialSeq, degraded, finalSeq] of [
       assert.equal(completed.events.length, 3)
       assert.equal(completed.events.at(-1)?.data['name'], 'must-survive')
       assert.equal(completed.events.at(-1)?.sourceSeq, finalSeq)
-      assert.deepEqual(completed.events.map((event) => event.seq), [initialSeq, initialSeq + 1, initialSeq + 2])
+      assert.deepEqual(completed.events.map((event) => event.seq), [0, 1, 2])
       const reopened = openSessionSource(file, false)
       assert.deepEqual(reopened.reload().events, completed.events)
       assert.deepEqual(reopened.diagnostics, source.diagnostics)
@@ -77,7 +79,7 @@ for (const [name, initialSeq, degraded, finalSeq] of [
       assert.equal(completed.events.length, 3)
       assert.equal(completed.events.at(-1).data.name, 'must-survive')
       assert.equal(completed.events.at(-1).sourceSeq, finalSeq)
-      assert.deepEqual(completed.events.map((event: Event) => event.seq), [initialSeq, initialSeq + 1, initialSeq + 2])
+      assert.deepEqual(completed.events.map((event: Event) => event.seq), [0, 1, 2])
       const repeated = await get('/api/meta')
       assert.equal(repeated.eventCount, 3)
       assert.deepEqual(repeated.diagnostics, meta.diagnostics)

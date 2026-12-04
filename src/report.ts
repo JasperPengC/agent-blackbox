@@ -390,8 +390,9 @@ export function buildStatsReport(ix: Index, file?: string): StatsReport {
   })
 
   const pendingByTool = new Map<string, number>()
-  for (const span of ix.spans) {
-    if (span.end === null) pendingByTool.set(span.tool, (pendingByTool.get(span.tool) ?? 0) + 1)
+  for (const key of Object.keys(final?.pendingCalls ?? {})) {
+    const open = ix.agg.open.get(key)
+    if (open) pendingByTool.set(open.tool, (pendingByTool.get(open.tool) ?? 0) + 1)
   }
   const tools = Object.entries(ix.derived.tools)
     .map(([tool, agg]) => ({
@@ -436,7 +437,7 @@ export function buildStatsReport(ix: Index, file?: string): StatsReport {
       toolSuccesses: final?.stats.toolSuccesses ?? 0,
       toolFails: final?.stats.toolFails ?? 0,
       toolUnknowns: final?.stats.toolUnknowns ?? 0,
-      toolPending: ix.spans.filter((span) => span.end === null).length,
+      toolPending: final?.stats.toolPending ?? 0,
       tokens: { ...(final?.stats.tokens ?? { in: 0, out: 0, cached: 0 }) },
       costUsd: final?.stats.costUsd ?? 0,
       blockedMs: att.totalBlockedMs,

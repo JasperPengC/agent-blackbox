@@ -71,6 +71,8 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析�
 - `tool.result.data.ok` 只有 `true` / `false` 才表示明确成功 / 失败；缺失或类型错误为未知。
   Codex 根据结构化错误、退出码或标准执行结果头判定，正文出现 `error` 不自动算失败。
   尚无返回的调用单列为等待结果；成功率 = 成功 /（成功 + 失败），排除未知与等待。
+  调用与返回按 `session` / `call` 配对，不同会话可复用 call ID；工具跨度携带 `session`，
+  CLI 与 API 的等待计数均来自投影中的开放调用。
 - 成本依赖本地价格表。对比中缺价的一侧显示“未知”，任一侧缺价时成本差额与百分比
   不计算（API 的 `deltas.cost` 为 `null`）；已定价的真实零成本仍可比较。
 - `/api/meta` 的 `coverage` 是 `full` / `tail`，仅说明本次文件字节读取范围；
@@ -82,12 +84,15 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析�
 - 底栏和详情抽屉的“首次失败 / 上一个 / 下一个”按钮按 `seq` 导航，只包含 `error`
   和明确 `ok:false` 的工具返回；未知结果不进入失败集合。同时间戳的失败逐一定位，
   点击时暂停播放并显示详情，首尾不循环；按钮支持 Tab 与 Enter，边界按钮禁用。
+  暂停且不跟随后，实时追加仍更新当前时刻的统计并保留已选失败详情；原生重建清除旧游标。
 - `GET /api/failures?direction=first` 返回 `{ count, index, event }`（`index` 从 0 开始）。
   `direction=next&seq=4` 与 `direction=previous&seq=5` 严格按序号前后查找；
   无目标时 `index` / `event` 为 `null`。非法方向、不符合安全非负整数要求的 `seq` 或前后导航缺少
   `seq` 返回 400。支持与 `/api/meta` 相同的 `file` / `full=1` 会话参数，无需下载全部 payload。
-- 事件 envelope 仍为 schema v1，共 **17 种事件**。NDJSON 查询需重排冲突序号时，
-  可选 `sourceSeq` 保留原始序号；降级原行没有有效序号时为 `null`。原始文件保持只读。
+- 事件 envelope 仍为 schema v1，共 **17 种事件**。NDJSON 查询的 `seq` 按文件接纳顺序
+  从 0 连续分配安全整数，冷读与实时追加一致，源序号的大小或间隔不影响查询序号。
+  空行、丢弃行和未完成的半行不占序号；查询 `seq` 与源值不同时，可选 `sourceSeq`
+  保留源序号，降级原行没有有效源序号时为 `null`。原始文件保持只读。
 
 ![统计可信度、解析诊断与失败导航（暗色）](docs/reliability-dark.png)
 

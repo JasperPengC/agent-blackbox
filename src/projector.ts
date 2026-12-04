@@ -254,6 +254,11 @@ function addEdge(s: RunState, e: Event): void {
   s.stats.edges++
 }
 
+/** call ID 只在一个 session 内唯一，投影与聚合共用同一配对键。 */
+function toolCallKey(session: string, call: string): string {
+  return JSON.stringify([session, call])
+}
+
 /**
  * 纯 reducer：消费一条事件，原地更新状态。
  *
@@ -350,7 +355,7 @@ export function reduce(s: RunState, e: Event): void {
       agent.calls++
       s.stats.toolCalls++
       if (e.call) {
-        const key = JSON.stringify([e.session, e.call])
+        const key = toolCallKey(e.session, e.call)
         if (!s.pendingCalls[key]) {
           s.pendingCalls[key] = true
           s.stats.toolPending++
@@ -364,7 +369,7 @@ export function reduce(s: RunState, e: Event): void {
     case 'tool.result': {
       if (!agent) break
       if (e.call) {
-        const key = JSON.stringify([e.session, e.call])
+        const key = toolCallKey(e.session, e.call)
         if (s.pendingCalls[key]) {
           delete s.pendingCalls[key]
           s.stats.toolPending--
@@ -475,6 +480,7 @@ export type ToolAgg = { calls: number; successes: number; fails: number; unknown
 export type SpanRec = {
   call: string
   tool: string
+  session: string
   agent: string
   summary: string
   start: number
@@ -535,11 +541,13 @@ export function feedAgg(agg: Agg, e: Event): void {
     rec.calls++
     agg.tools[tool] = rec
     if (e.call) {
-      agg.open.set(e.call, { tool, at: e.t })
-      agg.spanIndex.set(e.call, agg.spans.length)
+      const key = toolCallKey(e.session, e.call)
+      agg.open.set(key, { tool, at: e.t })
+      agg.spanIndex.set(key, agg.spans.length)
       agg.spans.push({
         call: e.call,
         tool,
+        session: e.session,
         agent: e.agent,
         summary: asStr(e.data['summary'], tool),
         start: e.t,
@@ -550,8 +558,8 @@ export function feedAgg(agg: Agg, e: Event): void {
   }
 
   if (e.kind === 'tool.result') {
-    const callId = e.call
-    const open = callId ? agg.open.get(callId) : undefined
+    const key = e.call ? toolCallKey(e.session, e.call) : undefined
+    const open = key ? agg.open.get(key) : undefined
     const ok = typeof e.data['ok'] === 'boolean' ? e.data['ok'] : undefined
     const tool = open?.tool ?? asStr(e.data['tool'], 'unknown')
     const rec = agg.tools[tool] ?? { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
@@ -560,17 +568,18 @@ export function feedAgg(agg: Agg, e: Event): void {
     else rec.unknowns++
     if (open) {
       rec.ms += Math.max(0, asNum(e.data['ms'], e.t - open.at))
-      agg.open.delete(callId!)
+      agg.open.delete(key!)
     }
     agg.tools[tool] = rec
-    if (callId) {
-      const idx = agg.spanIndex.get(callId)
+    if (key) {
+      const idx = agg.spanIndex.get(key)
       if (idx !== undefined) {
         const span = agg.spans[idx]
         if (span) {
           span.end = e.t
           span.ok = ok
         }
+        agg.spanIndex.delete(key)
       }
     }
     return

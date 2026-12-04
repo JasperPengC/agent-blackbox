@@ -52,12 +52,11 @@ function ndjsonSource(file: string, follow: boolean): EventSource {
   let primed = false
   const diagnostics = createDiagnostics()
   const admit = (events: Event[]): Event[] => {
-    let lastSeq = ix.events.at(-1)?.seq ?? -1
-    return events.map((event) => {
-      const seq = Math.max(lastSeq + 1, event.seq)
-      lastSeq = seq
+    const base = ix.events.length
+    return events.map((event, i) => {
+      const seq = base + i
       if (seq === event.seq) return event
-      // 原文件可含旧 seq 或降级合成 seq；查询游标须唯一，原编号单独保留。
+      // 查询序号只取决于物理接纳顺序；极大或倒退的源 seq 不消耗游标空间。
       return { ...event, seq, sourceSeq: event.sourceSeq === undefined ? event.seq : event.sourceSeq }
     })
   }

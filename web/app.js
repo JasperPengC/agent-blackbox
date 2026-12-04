@@ -1254,7 +1254,7 @@ async function liveTick() {
     const l = await api('api/live')
     if (l.eventCount === (meta.eventCount ?? -1) && l.duration === meta.duration && l.failureCount === meta.failureCount && JSON.stringify(l.diagnostics) === JSON.stringify(meta.diagnostics)) return
     if (!await refreshStatic() || gen !== dataGen) return
-    if (following) await seek(meta.duration)
+    await seek(following ? meta.duration : currentT, { failure: !following })
     scheduleWindowEvents()
   } catch { /* 忽略瞬时错误 */ }
 }

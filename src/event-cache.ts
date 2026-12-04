@@ -23,7 +23,7 @@ import type { SourceSession } from './sources.ts'
 import { countRawEvents, createDiagnostics, validDiagnostics, type Diagnostics } from './diagnostics.ts'
 
 /** 缓存格式版本：事件 schema 或解码逻辑变化时 +1，旧缓存自然失效 */
-const CACHE_VERSION = 5 // v5: 解析诊断与 raw 截断标记
+const CACHE_VERSION = 6 // v6: 会话调用配对与查询序号语义，联动首屏缓存失效
 const MAX_ENTRIES = 80
 const MAX_TOTAL_BYTES = 300 * 1024 * 1024
 /** 文件多久没变才值得缓存 */

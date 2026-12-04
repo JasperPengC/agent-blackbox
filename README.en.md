@@ -81,6 +81,8 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # result states and parse
   standard execution-result headers; the word `error` in ordinary output is not
   failure evidence. Calls without a result are counted as awaiting results.
   Success rate is successes / (successes + failures), excluding unknown and pending results.
+  Calls and results pair by `session` / `call`; different sessions may reuse call IDs.
+  Tool spans include `session`, and CLI/API pending counts use projected open calls.
 - Cost depends on local pricing. An unpriced side of a comparison displays “未知”
   (unknown); if either side lacks pricing, no cost delta or percentage is computed
   (`deltas.cost` is `null` in the API). A priced, genuinely zero cost remains comparable.
@@ -97,15 +99,20 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # result states and parse
   Unknown results are excluded. Failures sharing a timestamp can be visited individually;
   navigation pauses playback and opens details, does not wrap at boundaries, and supports
   Tab/Enter with unavailable buttons disabled.
+  While paused with following disabled, live appends still update statistics at the
+  current time and retain selected failure details; native rebuilds clear old cursors.
 - `GET /api/failures?direction=first` returns `{ count, index, event }` with a zero-based
   `index`. `direction=next&seq=4` and `direction=previous&seq=5` search strictly after/before
   that sequence. No target returns `index: null, event: null`. Invalid directions,
   unsafe or non-integer/negative sequences, and next/previous without `seq` return 400.
   The endpoint accepts the same `file` / `full=1` parameters as `/api/meta`; clients
   do not need to download every event payload.
-- The event envelope remains schema v1 with **17 event kinds**. When NDJSON queries
-  renumber conflicting sequences, optional `sourceSeq` preserves the original sequence;
-  a salvaged line without a valid source sequence uses `null`. Source files remain read-only.
+- The event envelope remains schema v1 with **17 event kinds**. NDJSON query `seq`
+  values are consecutive safe integers starting at 0, assigned in file admission order.
+  Cold reads and live appends agree; source sequence values and gaps do not affect them.
+  Blank, discarded and incomplete lines do not consume a sequence. When query `seq`
+  differs from the source, optional `sourceSeq` preserves the source sequence; a salvaged
+  line without a valid source sequence uses `null`. Source files remain read-only.
 
 ![Result states, parse diagnostics and failure navigation (dark)](docs/reliability-dark.png)
 

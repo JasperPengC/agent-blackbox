@@ -61,9 +61,9 @@ export type EventData = Record<string, unknown>
 export type Event = {
   /** schema 版本 */
   v: number
-  /** run 内单调递增序号，从 0 开始，是唯一的排序依据 */
+  /** 录制序号；NDJSON 查询时按文件接纳顺序从 0 连续分配安全整数。 */
   seq: number
-  /** NDJSON 查询重编号前的源 seq；降级原行没有有效 seq 时为 null。 */
+  /** NDJSON 查询 seq 与源值不同时保留源 seq；降级无有效源序号时为 null。 */
   sourceSeq?: number | null
   /** 逻辑时间：相对 run 起点的毫秒数。回放只认 `t`，不认墙钟 */
   t: number
@@ -74,7 +74,7 @@ export type Event = {
   /** agent 展示名（角色名），用于 UI 节点 */
   agent: string
   kind: Kind
-  /** tool call 关联 id：call 与 result 靠它配对 */
+  /** session 内的工具关联 id：call 与 result 按 session/call 配对。 */
   call?: string
   data: EventData
 }

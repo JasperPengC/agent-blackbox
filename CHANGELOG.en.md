@@ -41,8 +41,17 @@ of the core version.
   unknown, with API `deltas.cost: null`; priced zero costs remain valid. Old caches
   are invalidated for the revised statistics semantics.
 - Incomplete NDJSON lines are deferred and repeated reads do not double-count.
-  When query sequences conflict, optional `sourceSeq` retains the source sequence;
-  salvaged lines without a valid source sequence use `null`, preserving later valid events.
+  Query `seq` values are consecutive safe integers starting at 0 in file admission order;
+  extreme, regressing or sparse source sequences cannot consume query space or drop later events.
+  Optional `sourceSeq` retains a renumbered source sequence; salvaged lines without a valid
+  source sequence use `sourceSeq: null`.
+- Tool statistics and spans pair by `session` / `call`, so reused IDs across sessions
+  retain the correct successful, failed and unknown results. Spans include `session`, repeated
+  results cannot overwrite closed spans, and report pending counts use projected open calls.
+  Old caches are invalidated.
+- Live changes reproject the current time while paused with following disabled, retaining
+  the playhead, playback state and selected failure details. Native rebuilds continue to
+  clear old failure cursors and details.
 - Event lists remained empty after opening/switching sessions until a tab was clicked;
   session switches now also default to following the latest position again.
 - Focus-mode playback near the session end displayed `跳过 Infinity:NaN:NaN`.
