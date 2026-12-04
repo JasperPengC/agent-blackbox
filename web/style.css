@@ -421,6 +421,11 @@ main {
 /* ── 底栏 ─────────────────────────────────────────────────────────────── */
 .transport { grid-row: 4; border-top: 1px solid var(--line); background: var(--chrome-bottom); display: flex; flex-direction: column; min-height: 0; }
 .controls { flex: none; height: 38px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3); }
+.failure-nav { display: flex; flex: none; align-items: center; gap: 6px; min-height: 30px; padding: 2px var(--sp-3); }
+.failure-count { color: var(--text-2); font-size: var(--fs-xs); font-family: var(--mono); white-space: nowrap; }
+.failure-nav .pill-btn { white-space: nowrap; }
+.failure-nav .pill-btn:disabled { opacity: .4; cursor: default; }
+.drawer-failure-nav { flex-wrap: wrap; padding: 8px var(--sp-4); border-bottom: 1px solid var(--line); }
 .icon-btn.primary { width: 30px; height: 26px; background: var(--surface-2); color: var(--text); }
 .panel-toggle { display: none; }
 .pill-btn {

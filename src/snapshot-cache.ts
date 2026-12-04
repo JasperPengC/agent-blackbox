@@ -24,7 +24,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { cacheKey, type CacheOptions } from './event-cache.ts'
 import type { SourceSession } from './sources.ts'
 
-const SNAPSHOT_VERSION = 4 // 文件读取范围与解析诊断
+const SNAPSHOT_VERSION = 5 // 明确失败计数与回放导航位置
 const QUIET_MS = 30_000
 
 export type SnapshotQuery = {
@@ -46,7 +46,7 @@ export type Snapshot = {
   meta: Record<string, unknown>
   series: { buckets: Array<{ t: number; in: number; out: number; cached: number }> }
   spans: { from: number; to: number; count: number; spans: unknown[] }
-  state: { state: unknown; attribution: unknown }
+  state: { state: unknown; attribution: unknown; failurePosition?: { previous: boolean; next: boolean } }
   events: { from: number; to: number; count: number; events: unknown[] }
   bytes?: number
 }

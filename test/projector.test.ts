@@ -104,6 +104,7 @@ test('reducer：工具调用/失败/文件/用量累计正确', () => {
   const final = seek(ix, ix.duration)
   assert.equal(final.stats.toolCalls, 29)
   assert.equal(final.stats.toolFails, 2)
+  assert.deepEqual(ix.failures.map((e) => e.seq), [25, 26, 52, 53], '工具失败与 error 都可定位')
   assert.equal(final.stats.files, 10)
   assert.equal(final.stats.tokens.in, 63500)
   assert.equal(final.run.status, 'done')

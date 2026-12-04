@@ -1,0 +1,20 @@
+{"v":1,"seq":0,"t":0,"run":"reliability-demo","session":"","agent":"","kind":"run.start","data":{"goal":"排查库存同步失败（合成验收样例）","wall":"2026-12-04T10:00:00+08:00"}}
+{"v":1,"seq":1,"t":0,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"session.start","data":{"runtime":"synthetic","model":"demo-model","role":"worker","cwd":"/demo/inventory"}}
+{"v":1,"seq":2,"t":100,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"message.user","data":{"text":"检查库存同步失败，保留执行证据。"}}
+{"v":1,"seq":3,"t":500,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.call","call":"c1","data":{"tool":"shell","input":{"cmd":"npm test"},"summary":"运行库存同步回归测试"}}
+{"v":1,"seq":4,"t":1000,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.result","call":"c1","data":{"ok":false,"output":"Process exited with code 1\n库存数量不一致","error":"库存数量不一致"}}
+not valid JSON
+{"v":1,"seq":5,"t":1000,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"error","data":{"message":"同步请求失败 <img src=x onerror=alert(1)>"}}
+{"v":1,"seq":6,"t":1200,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.call","call":"c2","data":{"tool":"read_file","input":{"path":"inventory.ts"},"summary":"查看同步实现"}}
+{"v":1,"seq":7,"t":1600,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.result","call":"c2","data":{"ok":true,"output":"合成源码片段"}}
+{"v":1,"seq":8,"t":1800,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.call","call":"c3","data":{"tool":"custom_check","summary":"执行自定义检查"}}
+{"v":1,"seq":9,"t":2000,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.result","call":"c3","data":{"output":"检查结束，但日志没有明确状态"}}
+{"v":1,"seq":10,"t":2300,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.call","call":"c4","data":{"tool":"shell","summary":"再次运行测试"}}
+{"v":1,"seq":11,"t":2500,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"usage","data":{"in":1000,"out":250,"cached":500}}
+{"v":1,"seq":12,"t":2800,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"raw","data":{"stream":"line","line":"原始日志示例 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","truncated":true,"originalLength":6500}}
+{"v":1,"seq":13,"t":3000,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"checkpoint","data":{"name":"修复后验证"}}
+{"v":1,"seq":14,"t":3500,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"tool.result","call":"c4","data":{"ok":false,"output":"Process exited with code 1\n仍有一项失败","error":"仍有一项失败"}}
+{"v":1,"seq":15,"t":3800,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"message.agent","data":{"text":"保留失败证据，准备继续修复。"}}
+{"v":1,"seq":16,"t":4000,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"session.end","data":{"status":"done"}}
+{"v":1,"seq":17,"t":4000,"run":"reliability-demo","session":"","agent":"","kind":"run.end","data":{"status":"done"}}
+{"v":1,"seq":18,"t":4500,"run":"reliability-demo","session":"review-worker","agent":"维护 agent","kind":"future.event","data":{"note":"前向兼容样例"}}

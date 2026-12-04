@@ -30,6 +30,7 @@ import { hydrateIcons, icon, kindIcon } from './icons.js'
 import { initTooltips } from './tooltip.js'
 import { getPins, onPinsChange, togglePin } from './pins.js'
 import { emptyStateMessage, listNeedsRebuild } from './list-state.js'
+import { createFailureNavigation } from './failure-navigation.js'
 
 import {
   brushWindow,
@@ -173,9 +174,12 @@ function withFile(path) {
   return file === null || file === '' ? path : `${path}${sep}file=${encodeURIComponent(file)}`
 }
 async function api(path) {
+  const gen = dataGen
   const res = await fetch(withFile(path), { cache: 'no-store' })
   if (!res.ok) throw new Error(`${path} → ${res.status}`)
-  return res.json()
+  const result = await res.json()
+  if (gen !== dataGen) throw new DOMException('会话已切换', 'AbortError')
+  return result
 }
 
 // ── 状态 ──────────────────────────────────────────────────────────────────
@@ -211,6 +215,8 @@ let cursorIndex = -1
 let visibleRows = []
 let drawerData = null
 let seekSeq = 0
+let staticReq = 0
+const failureNav = createFailureNavigation(api, renderFailureNavigation)
 let lastSeekAt = 0
 let lastListAt = 0
 let lastPlayingTick = 0
@@ -483,7 +489,10 @@ async function switchSession(file) {
     clearInterval(liveTimer)
     liveTimer = null
   }
-  dataGen++
+  const gen = ++dataGen
+  seekSeq++
+  failureNav.reset(0)
+  closeDrawer()
   // 重置数据层（保留筛选/标签页等 UI 偏好）
   meta = null
   renderDiagnostics()
@@ -517,14 +526,16 @@ async function switchSession(file) {
   armLoadingNotice()
   try {
     await loadStatic()
+    if (gen !== dataGen) return
     // 默认跟随最新：切会话后不要停留在"不跟随"的状态
     following = true
     await seek(meta.duration)
+    if (gen !== dataGen) return
     mark(...Object.keys(renderers))
     markDataReady()
     if (meta.follow) liveTimer = setInterval(liveTick, 800)
   } catch (err) {
-    showError(err)
+    if (gen === dataGen) showError(err)
   }
 }
 
@@ -858,6 +869,8 @@ function disarmLoadingNotice() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function loadStatic() {
+  const gen = dataGen
+  const request = ++staticReq
   armLoadingNotice()
   document.querySelector('main')?.setAttribute('aria-busy', 'true')
   // 大会话的索引在 worker 里构建：先拿到 loading=true 的元信息，
@@ -878,6 +891,7 @@ async function loadStatic() {
     if (m.loading === true) throw new Error('会话解码超时')
   }
   const [sp, se] = await Promise.all([api('api/spans?limit=2500'), api('api/series?buckets=140')])
+  if (gen !== dataGen || request !== staticReq) return
   // 数据就绪：先测量尺寸（此刻才需要），再单独一帧分配画布
   // （Retina 下 backing store 是 3200×2000 级、~25MB，不能和数据渲染挤在同一任务）
   requestAnimationFrame(() => {
@@ -888,6 +902,7 @@ async function loadStatic() {
   disarmLoadingNotice()
   document.querySelector('main')?.removeAttribute('aria-busy')
   meta = m
+  failureNav.reset(m.failureCount ?? 0)
   spans = sp.spans
   series = se.buckets
   rebuildActivityTimes()
@@ -900,21 +915,30 @@ async function loadStatic() {
 }
 
 async function refreshStatic() {
+  const gen = dataGen
+  const request = ++staticReq
   const [m, sp, se] = await Promise.all([
     api('api/meta'),
     api('api/spans?limit=2500'),
     api('api/series?buckets=140'),
   ])
+  if (gen !== dataGen || request !== staticReq) return false
   const spanChanged = sp.spans.length !== spans.length
+  seekSeq++
   meta = m
+  failureNav.refresh(m.failureCount ?? 0, m.native === true)
+  if (m.native === true && drawerData?.kind) closeDrawer()
   spans = sp.spans
   series = se.buckets
   rebuildActivityTimes()
   mark('chrome', 'spark', 'waterfall', 'timelineStatic')
   if (spanChanged) mark('list')
+  return true
 }
 
-async function seek(t) {
+async function seek(t, options = {}) {
+  const gen = dataGen
+  if (!options.failure) failureNav.reset(meta?.failureCount ?? 0)
   const target = clamp(t, 0, meta ? meta.duration : 0)
   // 跳到窗口外（比如从事件列表点一条久远的事件）→ 平移窗口把它包进来，
   // 保持当前缩放级别；直接复位到全量会让人"刚缩好的窗口没了"
@@ -924,15 +948,18 @@ async function seek(t) {
   const my = ++seekSeq
   try {
     const r = await api(`api/state?t=${Math.round(target)}`)
-    if (my !== seekSeq) return
+    if (my !== seekSeq || gen !== dataGen) return false
     state = r.state
     attr = r.attribution
+    if (!options.failure) failureNav.context(r.state.seq, r.failurePosition)
     mark('agents', 'attribution', 'kpis', 'chrome', 'list')
     if (playing) mark('waterfall')
     else scheduleWindowEvents()
     if (focusMode && (playing || (following && meta?.follow))) updateFocus(target)
+    return true
   } catch {
     /* 文件正在写时的瞬时失败，下一轮会补上 */
+    return false
   }
 }
 
@@ -1222,16 +1249,21 @@ function ensureLiveLoop() {
 
 async function liveTick() {
   if (!meta?.follow) return
+  const gen = dataGen
   try {
     const l = await api('api/live')
-    if (l.eventCount === (meta.eventCount ?? -1) && JSON.stringify(l.diagnostics) === JSON.stringify(meta.diagnostics)) return
-    await refreshStatic()
+    if (l.eventCount === (meta.eventCount ?? -1) && l.duration === meta.duration && l.failureCount === meta.failureCount && JSON.stringify(l.diagnostics) === JSON.stringify(meta.diagnostics)) return
+    if (!await refreshStatic() || gen !== dataGen) return
     if (following) await seek(meta.duration)
     scheduleWindowEvents()
   } catch { /* 忽略瞬时错误 */ }
 }
 
 function setPlaying(v) {
+  if (v) {
+    seekSeq++
+    failureNav.reset(meta?.failureCount ?? 0)
+  }
   playing = v
   document.body.classList.toggle('is-playing', v)
   // 暂停后恢复完整时间窗的事件（回放时窗口只到播放头）
@@ -2434,8 +2466,36 @@ function tAtX(clientX) {
 }
 
 // ── 抽屉 ──────────────────────────────────────────────────────────────────
+function renderFailureNavigation() {
+  const nav = failureNav.state
+  for (const button of document.querySelectorAll('[data-failure]')) {
+    const action = button.dataset.failure
+    button.disabled = meta?.loading === true || nav.busy || nav.count === 0 ||
+      (action === 'previous' && !nav.previous) || (action === 'next' && !nav.next)
+  }
+  for (const label of document.querySelectorAll('[data-failure-status]')) {
+    label.textContent = nav.index === null ? `失败 ${nav.count}` : `失败 ${nav.index + 1} / ${nav.count}`
+  }
+  for (const group of document.querySelectorAll('.failure-nav')) group.setAttribute('aria-busy', String(nav.busy))
+}
+
+async function jumpFailure(direction) {
+  const gen = dataGen
+  const selection = ++seekSeq
+  setPlaying(false)
+  following = false
+  try {
+    const event = await failureNav.navigate(direction)
+    if (!event || gen !== dataGen || selection !== seekSeq) return
+    if (!await seek(event.t, { failure: true }) || gen !== dataGen || failureNav.state.seq !== event.seq) return
+    openDrawer(event)
+  } catch (err) {
+    if (gen === dataGen && err.name !== 'AbortError') showError(err)
+  }
+}
+
 function openDrawer(data) {
-  lastFocus = document.activeElement
+  if ($('#drawer').hidden) lastFocus = document.activeElement
   drawerData = data
   const isEvent = Boolean(data.kind)
   $('#drawerTitle').textContent = isEvent
@@ -2448,6 +2508,10 @@ function openDrawer(data) {
 }
 function closeDrawer() {
   const wasOpen = !$('#drawer').hidden
+  if (wasOpen) {
+    seekSeq++
+    failureNav.refresh(meta?.failureCount ?? 0)
+  }
   $('#drawer').hidden = true
   $('#drawerBackdrop').hidden = true
   drawerData = null
@@ -2671,13 +2735,17 @@ function bindEvents() {
     $('#btnPanel').setAttribute('aria-expanded', String(open))
   })
   $('#btnRefresh').addEventListener('click', async () => {
+    const gen = dataGen
     try {
-      await refreshStatic()
+      if (!await refreshStatic() || gen !== dataGen) return
       await seek(currentT)
       scheduleWindowEvents()
     } catch (err) {
-      showError(err)
+      if (gen === dataGen) showError(err)
     }
+  })
+  document.querySelectorAll('[data-failure]').forEach((button) => {
+    button.addEventListener('click', () => void jumpFailure(button.dataset.failure))
   })
   $('#drawerClose').addEventListener('click', closeDrawer)
   $('#drawerBackdrop').addEventListener('click', closeDrawer)
@@ -2710,6 +2778,8 @@ function bindEvents() {
       return
     }
     if (e.target instanceof HTMLInputElement) return
+    // 原生按钮的 Enter / Space 保持默认激活，不转成播放器或列表快捷键。
+    if (e.target.closest?.('[data-failure]') && (e.code === 'Enter' || e.code === 'Space')) return
     if (!$('#drawer').hidden) {
       if (e.code === 'Escape') {
         closeDrawer()
@@ -2787,6 +2857,10 @@ window.__bb = {
   get tlSize() { return { ...tlSize } },
   get longTasks() { return window.__longTasks || [] },
   get wfTool() { return wfTool },
+  get failureNavigation() { return failureNav.state },
+  get drawerData() { return drawerData },
+  get playing() { return playing },
+  get following() { return following },
   toggleHelp: (on) => toggleHelp(on),
   showOnboard: (force) => showOnboard(force),
   showError: (msg) => showError(new Error(String(msg))),

@@ -29,6 +29,7 @@ import {
   attribution,
   buildIndex,
   extendIndex,
+  navigateFailure,
   seek,
   slice,
   type Index,
@@ -153,6 +154,7 @@ function metaOf(
     file: ix.file,
     duration: ix.duration,
     eventCount: ix.events.length,
+    failureCount: ix.failures.length,
     buildMs: Number(ix.buildMs.toFixed(2)),
     checkpointEvery: ix.every,
     checkpoints: ix.checkpoints.length,
@@ -313,7 +315,13 @@ export function createRouter(opts: RouterOptions): Router {
       },
       series: { buckets: seriesOf(ix, DEFAULT_SNAPSHOT_QUERY.buckets) },
       spans: { from: 0, to: t, count: spans.length, spans },
-      state: { state, attribution: attribution(state, state.t) },
+      state: {
+        state, attribution: attribution(state, state.t),
+        failurePosition: {
+          previous: navigateFailure(ix, 'previous', state.seq).event !== null,
+          next: navigateFailure(ix, 'next', state.seq).event !== null,
+        },
+      },
       events: { from: 0, to: t, count: ix.events.length, events: recent },
     }
   }
@@ -566,6 +574,7 @@ export function createRouter(opts: RouterOptions): Router {
             if (snap) {
               json(res, {
                 eventCount: (snap.meta['eventCount'] as number | undefined) ?? 0,
+                failureCount: snap.meta['failureCount'],
                 duration: snap.duration,
                 checkpoints: (snap.meta['checkpointCount'] as number | undefined) ?? 0,
                 follow: source.follow,
@@ -579,6 +588,7 @@ export function createRouter(opts: RouterOptions): Router {
           }
           json(res, {
             eventCount: ix.events.length,
+            failureCount: ix.failures.length,
             duration: ix.duration,
             checkpoints: ix.checkpoints.length,
             follow: source.follow,
@@ -603,7 +613,35 @@ export function createRouter(opts: RouterOptions): Router {
             }
           }
           const state = seek(ix, t)
-          json(res, { state, attribution: attribution(state, state.t) })
+          json(res, {
+            state, attribution: attribution(state, state.t),
+            failurePosition: {
+              previous: navigateFailure(ix, 'previous', state.seq).event !== null,
+              next: navigateFailure(ix, 'next', state.seq).event !== null,
+            },
+          })
+          return
+        }
+        case '/api/failures': {
+          const direction = url.searchParams.get('direction') ?? 'first'
+          const raw = url.searchParams.get('seq')
+          if (direction !== 'first' && direction !== 'next' && direction !== 'previous') {
+            json(res, { error: 'invalid direction' }, 400)
+            return
+          }
+          if ((raw !== null && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) ||
+              (direction !== 'first' && raw === null)) {
+            json(res, { error: 'invalid seq' }, 400)
+            return
+          }
+          const seq = raw === null ? undefined : Number(raw)
+          if (source.loading && source.whenReady) {
+            void source.whenReady()
+              .then(() => json(res, navigateFailure(source.reload(), direction, seq)))
+              .catch(() => json(res, { error: 'failed to load failures' }, 500))
+            return
+          }
+          json(res, navigateFailure(ix, direction, seq))
           return
         }
         case '/api/spans': {

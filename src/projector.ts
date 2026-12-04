@@ -611,6 +611,8 @@ export type Index = {
   file?: string
   run: string
   events: Event[]
+  /** 按当前 API seq 排序的明确失败事件，导航不扫描完整 payload。 */
+  failures: Event[]
   every: number
   checkpoints: Checkpoint[]
   duration: number
@@ -661,9 +663,11 @@ export function buildIndex(events: Event[], opts: BuildOptions = {}): Index {
   const checkpoints: Checkpoint[] = []
   const agg = createAgg()
   const wall: { start?: string; end?: string } = {}
+  const failures: Event[] = []
   let n = 0
 
   for (const e of normalized) {
+    if (isFailure(e)) failures.push(e)
     reduce(state, e)
     feedAgg(agg, e)
     n++
@@ -690,6 +694,7 @@ export function buildIndex(events: Event[], opts: BuildOptions = {}): Index {
     file: opts.file,
     run,
     events: normalized,
+    failures,
     every,
     checkpoints,
     duration,
@@ -727,6 +732,7 @@ export function extendIndex(ix: Index, incoming: Event[]): Index {
     reduce(state, e)
     feedAgg(ix.agg, e)
     ix.events.push(e)
+    if (isFailure(e)) ix.failures.push(e)
 
     if (e.kind === 'run.start') {
       const w = asStr(e.data['wall'])
@@ -764,6 +770,24 @@ function lowerBound(n: number, pred: (i: number) => boolean): number {
     else lo = mid + 1
   }
   return lo
+}
+
+function isFailure(e: Event): boolean {
+  return e.kind === 'error' || (e.kind === 'tool.result' && e.data['ok'] === false)
+}
+
+export type FailureDirection = 'first' | 'next' | 'previous'
+export type FailureResult = { count: number; index: number | null; event: Event | null }
+
+/** 按 seq 严格向前/向后查找，首尾返回空而不循环。index 从 0 开始。 */
+export function navigateFailure(ix: Index, direction: FailureDirection, seq = -1): FailureResult {
+  const failures = ix.failures
+  const count = failures.length
+  const index = direction === 'first' ? 0 : direction === 'next'
+    ? lowerBound(count, (i) => failures[i]!.seq > seq)
+    : lowerBound(count, (i) => failures[i]!.seq >= seq) - 1
+  const event = failures[index] ?? null
+  return { count, index: event ? index : null, event }
 }
 
 function firstEventAfterSeq(ix: Index, seq: number): number {
