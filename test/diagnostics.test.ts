@@ -26,6 +26,65 @@ function row(seq = 0, kind: string = 'checkpoint', data: Event['data'] = {}): st
 
 const empty = { skippedLines: 0, salvagedLines: 0, rawEvents: 0, truncatedEvents: 0, issues: [] }
 
+for (const [name, initialSeq, degraded, finalSeq] of [
+  ['无 seq 降级后保留下一条正常序列', 0, '{"v":1}', 1],
+  ['较小 seq 的未知类型实际保留', 3, row(1, 'future'), 4],
+] as const) {
+  test(`NDJSON source：${name}，诊断与可查看事件一致`, () => {
+    const dir = mkdtempSync(join(root, 'seq-source-'))
+    const file = join(dir, 'run.ndjson')
+    writeFileSync(file, row(initialSeq) + '\n')
+    const source = openSessionSource(file, true)
+    try {
+      assert.equal(source.reload().events[0]?.seq, initialSeq)
+      appendFileSync(file, degraded + '\n')
+      const afterRaw = source.reload()
+      assert.equal(afterRaw.events.filter((event) => event.kind === 'raw').length, 1)
+      assert.equal(source.diagnostics.salvagedLines, 1)
+      assert.equal(source.diagnostics.rawEvents, 1)
+      appendFileSync(file, row(finalSeq, 'checkpoint', { name: 'must-survive' }) + '\n')
+      const completed = source.reload()
+      assert.equal(completed.events.length, 3)
+      assert.equal(completed.events.at(-1)?.data['name'], 'must-survive')
+      assert.equal(completed.events.at(-1)?.sourceSeq, finalSeq)
+      assert.deepEqual(completed.events.map((event) => event.seq), [initialSeq, initialSeq + 1, initialSeq + 2])
+      const reopened = openSessionSource(file, false)
+      assert.deepEqual(reopened.reload().events, completed.events)
+      assert.deepEqual(reopened.diagnostics, source.diagnostics)
+      const diagnostics = structuredClone(source.diagnostics)
+      source.reload()
+      assert.deepEqual(source.diagnostics, diagnostics)
+      assert.equal(source.diagnostics.skippedLines, 0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test(`HTTP：${name}，正常事件与 raw 均可查看`, async () => {
+    const file = join(process.env['CODEX_SESSIONS_DIR']!, `${initialSeq}-seq-api.ndjson`)
+    mkdirSync(process.env['CODEX_SESSIONS_DIR']!, { recursive: true })
+    writeFileSync(file, row(initialSeq) + '\n')
+    await withApi(file, async (get) => {
+      assert.equal((await get('/api/meta')).eventCount, 1)
+      appendFileSync(file, degraded + '\n')
+      const afterRaw = await get('/api/events')
+      assert.equal(afterRaw.events.filter((event: Event) => event.kind === 'raw').length, 1)
+      const meta = await get('/api/meta')
+      assert.equal(meta.diagnostics.rawEvents, 1)
+      assert.equal(meta.diagnostics.salvagedLines, 1)
+      appendFileSync(file, row(finalSeq, 'checkpoint', { name: 'must-survive' }) + '\n')
+      const completed = await get('/api/events')
+      assert.equal(completed.events.length, 3)
+      assert.equal(completed.events.at(-1).data.name, 'must-survive')
+      assert.equal(completed.events.at(-1).sourceSeq, finalSeq)
+      assert.deepEqual(completed.events.map((event: Event) => event.seq), [initialSeq, initialSeq + 1, initialSeq + 2])
+      const repeated = await get('/api/meta')
+      assert.equal(repeated.eventCount, 3)
+      assert.deepEqual(repeated.diagnostics, meta.diagnostics)
+    })
+  })
+}
+
 test('NDJSON 诊断累计全文件行号，重复 reload 与未完成半行不重复计量', () => {
   const dir = mkdtempSync(join(root, 'tail-'))
   const file = join(dir, 'run.ndjson')

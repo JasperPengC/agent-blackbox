@@ -63,6 +63,8 @@ export type Event = {
   v: number
   /** run 内单调递增序号，从 0 开始，是唯一的排序依据 */
   seq: number
+  /** NDJSON 查询重编号前的源 seq；降级原行没有有效 seq 时为 null。 */
+  sourceSeq?: number | null
   /** 逻辑时间：相对 run 起点的毫秒数。回放只认 `t`，不认墙钟 */
   t: number
   /** run id，一个黑匣子文件 = 一个 run */

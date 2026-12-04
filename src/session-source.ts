@@ -51,11 +51,21 @@ function ndjsonSource(file: string, follow: boolean): EventSource {
   let ix = buildIndex([], { file })
   let primed = false
   const diagnostics = createDiagnostics()
-  const merge = (parsed: ReturnType<NdjsonTail['poll']>): void => {
+  const admit = (events: Event[]): Event[] => {
+    let lastSeq = ix.events.at(-1)?.seq ?? -1
+    return events.map((event) => {
+      const seq = Math.max(lastSeq + 1, event.seq)
+      lastSeq = seq
+      if (seq === event.seq) return event
+      // 原文件可含旧 seq 或降级合成 seq；查询游标须唯一，原编号单独保留。
+      return { ...event, seq, sourceSeq: event.sourceSeq === undefined ? event.seq : event.sourceSeq }
+    })
+  }
+  const merge = (parsed: ReturnType<NdjsonTail['poll']>, accepted: Event[]): void => {
     diagnostics.skippedLines! += parsed.skipped
     diagnostics.salvagedLines! += parsed.salvaged
     diagnostics.issues.push(...parsed.issues.slice(0, Math.max(0, 20 - diagnostics.issues.length)))
-    countRawEvents(diagnostics, parsed.events)
+    countRawEvents(diagnostics, accepted)
   }
   return {
     file,
@@ -67,15 +77,16 @@ function ndjsonSource(file: string, follow: boolean): EventSource {
     reload(): Index {
       if (!primed) {
         const parsed = tail.prime()
-        merge(parsed)
-        ix = buildIndex(parsed.events, { file })
+        ix = buildIndex(admit(parsed.events), { file })
+        merge(parsed, ix.events)
         primed = true
         return ix
       }
       if (!follow) return ix
       const res = tail.poll()
-      merge(res)
-      if (res.events.length > 0) ix = extendIndex(ix, res.events)
+      const before = ix.events.length
+      if (res.events.length > 0) ix = extendIndex(ix, admit(res.events))
+      merge(res, ix.events.slice(before))
       return ix
     },
   }

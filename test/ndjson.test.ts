@@ -95,6 +95,17 @@ test('坏 JSON 被丢弃，未知类型保留为 raw', () => {
   assert.equal(parsed.events.length, 1)
 })
 
+test('降级 raw 记录原 envelope 序号，缺失或非法序号保持未知', () => {
+  const badKind = { v: 1, seq: 3, t: 0, run: 'r', session: 's', agent: 'a', kind: 'future', data: {} }
+  const withSeq = parseNdjson(JSON.stringify(badKind), true)
+  assert.equal(withSeq.events[0]?.sourceSeq, 3)
+  const withoutSeq = parseNdjson('{"v":1}', true)
+  assert.equal(withoutSeq.events[0]?.sourceSeq, null)
+  const invalidSeq = parseNdjson(JSON.stringify({ ...badKind, seq: -1 }), true)
+  assert.equal(invalidSeq.events[0]?.sourceSeq, null)
+  assert.ok(invalidSeq.events[0]!.seq >= 0)
+})
+
 test('parseNdjson: 乱序 seq 会被稳定排序', () => {
   const ev = (seq: number): string =>
     serializeEvent({ v: 1, seq, t: seq, run: 'r', session: '', agent: '', kind: 'raw', data: {} })
