@@ -22,7 +22,7 @@ import type { Event } from './schema.ts'
 import type { SourceSession } from './sources.ts'
 
 /** 缓存格式版本：事件 schema 或解码逻辑变化时 +1，旧缓存自然失效 */
-const CACHE_VERSION = 3 // v3: DSH 会话合并子 agent 事件
+const CACHE_VERSION = 4 // v4: Codex 工具返回保留成功/失败/未知
 const MAX_ENTRIES = 80
 const MAX_TOTAL_BYTES = 300 * 1024 * 1024
 /** 文件多久没变才值得缓存 */

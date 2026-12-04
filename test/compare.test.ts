@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,6 +72,42 @@ test('computeCompare: 未定价模型标记为 missing，且不参与成本合�
   assert.equal(r.left.missingPrice, true)
   assert.equal(r.left.cost, undefined)
   assert.ok(r.unpricedModels.includes('gpt-5-codex'))
+  assert.equal(r.deltas.cost, null)
+  const reverse = computeCompare({ left: fileOf('8f2c41aa'), right: fileOf('01a15aaa') })
+  assert.equal(reverse.deltas.cost, null)
+})
+
+test('computeCompare: 已定价的真实零成本仍可比较', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bb-cmp-zero-'))
+  const old = process.env['CODEX_SESSIONS_DIR']
+  const oldPricing = process.env['BLACKBOX_PRICING']
+  const date = join(root, '2026', '12', '04')
+  mkdirSync(date, { recursive: true })
+  const left = join(date, 'rollout-2026-12-04T00-00-00-zero-left.jsonl')
+  const right = join(date, 'rollout-2026-12-04T00-00-01-zero-right.jsonl')
+  const text = [
+    { timestamp: '2026-12-04T00:00:00Z', type: 'turn_context', payload: { model: 'deepseek-v4.1-flash' } },
+    { timestamp: '2026-12-04T00:00:01Z', type: 'token_usage_record', payload: { usage: { input_tokens: 100, output_tokens: 20 } } },
+  ].map((row) => JSON.stringify(row)).join('\n') + '\n'
+  writeFileSync(left, text)
+  writeFileSync(right, text)
+  process.env['CODEX_SESSIONS_DIR'] = root
+  const pricingFile = join(root, 'pricing.json')
+  writeFileSync(pricingFile, JSON.stringify({ models: { 'deepseek-v4.1-flash': { in: 0, out: 0, cached: 0, currency: 'USD' } } }))
+  process.env['BLACKBOX_PRICING'] = pricingFile
+  try {
+    const result = computeCompare({ left, right })
+    assert.equal(result.left.missingPrice, false)
+    assert.equal(result.left.cost, 0)
+    assert.equal(result.left.tokens.in, 100)
+    assert.deepEqual(result.left.models, ['deepseek-v4.1-flash'])
+    assert.deepEqual(result.deltas.cost, { left: 0, right: 0, abs: 0, pct: 0 })
+  } finally {
+    process.env['CODEX_SESSIONS_DIR'] = old
+    if (oldPricing === undefined) delete process.env['BLACKBOX_PRICING']
+    else process.env['BLACKBOX_PRICING'] = oldPricing
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('computeCompare: 第二次调用命中缓存，结果完全一致', () => {

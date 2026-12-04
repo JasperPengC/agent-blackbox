@@ -72,6 +72,7 @@ function refreshPalette() {
     brushFill: g('--cv-brush-fill'),
     brushLine: g('--cv-brush-line'),
     fail: g('--cv-fail'),
+    unknown: g('--warn'),
     cached: g('--cv-cached'),
     cachedArea: g('--cv-cached-area'),
     in: g('--cv-in'),
@@ -1308,7 +1309,7 @@ function renderChrome() {
   $('#btnFocus')?.classList.toggle('on', focusMode)
   const st = state?.stats
   if (st) {
-    const toolPart = `工具 <b>${st.toolCalls}</b>${st.toolFails ? ` <span style="color:var(--bad)">✗${st.toolFails}</span>` : ''}`
+    const toolPart = `工具 <b>${st.toolCalls}</b>${st.toolFails ? ` <span style="color:var(--bad)">✗${st.toolFails}</span>` : ''}${st.toolUnknowns ? ` <span style="color:var(--warn)">未知 ${st.toolUnknowns}</span>` : ''}`
     $('#stageSub').innerHTML = `${meta.agents?.length ?? 0} 个 agent · ${toolPart} · ${fmtTok(st.tokens.in)}↑ ${fmtTok(st.tokens.out)}↓`
   }
 }
@@ -1392,6 +1393,9 @@ function renderKpis() {
     st.events,
     st.toolCalls,
     st.toolFails,
+    st.toolSuccesses,
+    st.toolUnknowns,
+    spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length,
     st.blockedMs,
     st.tokens,
     meta?.duration,
@@ -1431,9 +1435,9 @@ function renderKpis() {
     {
       k: '工具调用',
       v: String(st.toolCalls),
-      s: st.toolFails > 0 ? `${st.toolFails} 次失败` : '全部成功',
+      s: `成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length}`,
       bad: st.toolFails > 0,
-      tip: `工具调用总数；其中失败 ${st.toolFails} 次`,
+      tip: `工具调用总数；成功 ${st.toolSuccesses} · 失败 ${st.toolFails} · 未知 ${st.toolUnknowns} · 等待 ${spans.filter((s) => s.start <= currentT && (s.end === null || s.end > currentT)).length}；只有明确成功与失败的返回可用于成功率`,
     },
     {
       k: '阻塞',
@@ -1602,7 +1606,7 @@ function renderStageFeed() {
           const km = kindMeta[e.kind] || {}
           return `<button class="sf-row" data-t="${e.t}" data-seq="${e.seq ?? ''}">
             <span class="sf-t">${fmtT(e.t)}</span>
-            <span class="sf-g" style="color:${km.color || 'var(--text-4)'}">${kindIcon(e.kind)}</span>
+            <span class="sf-g" style="color:${km.color || 'var(--text-4)'}">${kindIcon(e.kind === 'tool.result' ? e.data.ok === true ? 'check' : e.data.ok === false ? 'cross' : 'help' : e.kind)}</span>
             <span class="sf-a">${esc(e.agent || '')}</span>
             <span class="sf-x">${eventLine(e)}</span>
           </button>`
@@ -1713,11 +1717,13 @@ function wfRowHTML(i, s, maxDur, maxEnd) {
   const ms = s.end === null ? null : s.end - s.start
   const width = Math.max(0.6, ((ms ?? maxDur * 0.5) / maxDur) * 100)
   const posPct = (s.start / maxEnd) * 100
-  const color = s.ok ? toolColor(s.tool) : 'var(--bad)'
-  return `<div class="wf-row wf-virtual ${s.ok ? '' : 'is-fail'}" data-i="${i}" data-t="${s.start}" style="top:${i * WF_ROW_H}px" data-tip="${esc(`${s.tool} · ${s.summary} · 开始 ${fmtT1(s.start)} · 耗时 ${ms === null ? '进行中' : fmtDur(ms)}`)}">
-    <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> ${esc(String(s.summary).slice(0, 34))}</div>
-    <div class="wf-track"><div class="wf-pos" style="left:${posPct}%"></div><div class="wf-bar ${s.ok ? '' : 'fail'}" style="width:${width}%;background:${color};opacity:${s.end === null ? 1 : 0.78}"></div></div>
-    <div class="wf-dur">${ms === null ? '…' : fmtDur(ms)}</div>
+  const outcome = s.end === null ? '等待结果' : s.ok === true ? '成功' : s.ok === false ? '失败' : '未知'
+  const failed = s.end !== null && s.ok === false
+  const color = s.end === null ? 'var(--text-3)' : s.ok === true ? toolColor(s.tool) : failed ? 'var(--bad)' : 'var(--warn)'
+  return `<div class="wf-row wf-virtual ${failed ? 'is-fail' : ''}" data-i="${i}" data-t="${s.start}" style="top:${i * WF_ROW_H}px" data-tip="${esc(`${s.tool} · ${s.summary} · ${outcome} · 开始 ${fmtT1(s.start)} · 耗时 ${ms === null ? '等待结果' : fmtDur(ms)}`)}">
+    <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> <span style="color:${color}">${outcome}</span> ${esc(String(s.summary).slice(0, 34))}</div>
+    <div class="wf-track"><div class="wf-pos" style="left:${posPct}%"></div><div class="wf-bar ${failed ? 'fail' : ''}" style="width:${width}%;background:${color};opacity:${s.end === null ? 1 : 0.78}"></div></div>
+    <div class="wf-dur">${ms === null ? '等待结果' : fmtDur(ms)}</div>
   </div>`
 }
 
@@ -1793,7 +1799,7 @@ function renderWaterfall() {
   if (!dataReady) return
   const reveal = revealMode()
   let inView = spans.filter((s) => intersects(s.start, s.end, view))
-  if (reveal) inView = inView.filter((s) => s.start <= currentT + 1)
+  if (reveal) inView = inView.filter((s) => s.start <= currentT).map((s) => s.end === null || s.end > currentT ? { ...s, end: null, ok: undefined } : s)
   const wfSig = JSON.stringify([
     spans.length,
     Math.round(view.from),
@@ -1804,11 +1810,11 @@ function renderWaterfall() {
     reveal ? inView.length : -1,
     // 工具完成时 end 会变：取尾部若干项的 end，避免"完成状态不更新"
     spans.slice(-40).map((x) => x.end ?? -1).join(','),
-    spans.slice(-40).filter((x) => !x.ok).length,
+    spans.slice(-40).map((x) => x.ok).join(','),
   ])
   if (unchanged('waterfall', wfSig)) return
   renderLegend(inView)
-  let pool = onlyFail ? inView.filter((s) => !s.ok) : inView
+  let pool = onlyFail ? inView.filter((s) => s.ok === false) : inView
   if (wfTool) pool = pool.filter((s) => s.tool === wfTool)
   const list = pool.slice(-WF_LIMIT)
   const fullWin = meta ? isFullWindow(view, meta.duration) : true
@@ -1900,7 +1906,7 @@ function eventLine(e) {
   switch (e.kind) {
     case 'tool.call': return `<b>${esc(e.agent)}</b> ${esc(d.tool)} <span>${esc(String(d.summary || '').slice(0, 80))}</span>`
     case 'tool.result':
-      return `<b>${esc(e.agent)}</b> ${kindIcon(d.ok === false ? 'cross' : 'check')} <span>${esc(String(d.output || d.error || '').slice(0, 100))}</span>`
+      return `<b>${esc(e.agent)}</b> ${kindIcon(d.ok === false ? 'cross' : d.ok === true ? 'check' : 'help')} <span>${d.ok === true ? '成功' : d.ok === false ? '失败' : '未知'} · ${esc(String(d.output || d.error || '').slice(0, 100))}</span>`
     case 'message.agent': case 'think': case 'message.user':
       return `<b>${esc(e.agent || 'user')}</b> <span>${esc(String(d.text || '').slice(0, 120))}</span>`
     case 'status': return `<b>${esc(e.agent)}</b> <span>${esc(d.state)} ${esc(d.reason || '')}</span>`
@@ -1957,7 +1963,7 @@ function renderList() {
       visibleRows.push(e)
       html += `<div class="rrow ${e.kind === 'error' ? 'is-err' : ''}" data-idx="${visibleRows.length - 1}" data-seq="${e.seq}">
         <div class="t">${fmtT(e.t)}</div>
-        <div class="g" style="color:${km.color || 'var(--text-4)'}">${kindIcon(e.kind)}</div>
+        <div class="g" style="color:${km.color || 'var(--text-4)'}">${kindIcon(e.kind === 'tool.result' ? e.data.ok === true ? 'check' : e.data.ok === false ? 'cross' : 'help' : e.kind)}</div>
         <div class="d">${text}</div></div>`
     }
     const clipped = eventsMeta.count > windowEvents.length
@@ -1965,15 +1971,16 @@ function renderList() {
       ? `回放到 ${fmtT1(currentT)} · 已展开 ${visibleRows.length} 条 · ↑↓ 选择`
       : `窗口内 ${visibleRows.length} 条${clipped ? `（共 ${eventsMeta.count} 条，显示最近 ${windowEvents.length}）` : ''} · ↑↓ 选择 · Enter 详情`
   } else if (tab === 'tools') {
-    const list = (onlyFail ? spans.filter((s) => !s.ok) : spans).slice(-500).reverse()
+    const visibleSpans = reveal ? spans.filter((s) => s.start <= currentT).map((s) => s.end === null || s.end > currentT ? { ...s, end: null, ok: undefined } : s) : spans
+    const list = (onlyFail ? visibleSpans.filter((s) => s.ok === false) : visibleSpans).slice(-500).reverse()
     for (const s of list) {
       if (q && !(s.tool + s.summary).toLowerCase().includes(q)) continue
       const ms = s.end === null ? null : s.end - s.start
       visibleRows.push(s)
       html += `<div class="rrow" data-idx="${visibleRows.length - 1}" data-t="${s.start}">
         <div class="t">${fmtT(s.start)}</div>
-        <div class="g" style="color:${s.ok ? toolColor(s.tool) : 'var(--bad)'}">${kindIcon(s.ok ? 'tool.call' : 'error')}</div>
-        <div class="d"><b>${esc(s.tool)}</b> <span>${esc(String(s.summary).slice(0, 64))} · ${ms === null ? '进行中' : fmtDur(ms)}</span></div></div>`
+        <div class="g" style="color:${s.ok === true ? toolColor(s.tool) : s.ok === false ? 'var(--bad)' : 'var(--warn)'}">${kindIcon(s.ok === true ? 'tool.call' : s.ok === false ? 'error' : 'help')}</div>
+        <div class="d"><b>${esc(s.tool)}</b> <span>${esc(String(s.summary).slice(0, 64))} · ${ms === null ? '等待结果' : `${s.ok === true ? '成功' : s.ok === false ? '失败' : '未知'} · ${fmtDur(ms)}`}</span></div></div>`
     }
     $('#rInfo').textContent = `${spans.length} 次工具调用 · 按时间倒序`
   } else {
@@ -2155,7 +2162,7 @@ function buildTimelineStatic(W, H) {
     const x0 = Math.max(spanFrom, x(s.start))
     const x1 = Math.min(spanTo, Math.max(x0 + 1.2, x(s.end ?? s.start + 1)))
     ctx.globalAlpha = s.end === null ? 0.95 : 0.5
-    ctx.fillStyle = s.ok ? toolColor(s.tool) : CV.fail
+    ctx.fillStyle = s.end === null ? CV.text : s.ok === true ? toolColor(s.tool) : s.ok === false ? CV.fail : CV.unknown
     ctx.fillRect(x0, toolY, x1 - x0, toolH)
   }
   ctx.globalAlpha = 1

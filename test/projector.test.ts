@@ -148,3 +148,31 @@ test('标题检查点会写入 run.title（最后一次为准）', () => {
   const state = fold(events)
   assert.equal(state.run.title, '智能体黑匣子')
 })
+
+test('工具三态统计与等待跨度在 seek 和 fold 中保持一致', () => {
+  const rows: Array<{ kind: Event['kind']; call?: string; data: Event['data'] }> = [
+    { kind: 'tool.call', call: 'success', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'success', data: { ok: true } },
+    { kind: 'tool.call', call: 'failed', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'failed', data: { ok: false } },
+    { kind: 'tool.call', call: 'unknown', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'unknown', data: {} },
+    { kind: 'tool.call', call: 'wrong-type', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'wrong-type', data: { ok: 'false' } },
+    { kind: 'tool.call', call: 'pending', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'orphan', data: { tool: 'read' } },
+  ]
+  const events: Event[] = rows.map((row, seq) => ({ v: 1, seq, t: seq * 10, run: 'r', session: 's', agent: 'a', ...row }))
+  const ix = buildIndex(events, { every: 2 })
+  const final = seek(ix, ix.duration)
+  assert.equal(final.stats.toolCalls, 5)
+  assert.equal(final.stats.toolSuccesses, 1)
+  assert.equal(final.stats.toolFails, 1)
+  assert.equal(final.stats.toolUnknowns, 3)
+  assert.deepEqual(ix.derived.tools['shell'], { calls: 5, successes: 1, fails: 1, unknowns: 2, ms: 40 })
+  assert.deepEqual(ix.derived.tools['read'], { calls: 0, successes: 0, fails: 0, unknowns: 1, ms: 0 })
+  assert.deepEqual(ix.spans.map((s) => [s.call, s.ok, s.end]), [
+    ['success', true, 10], ['failed', false, 30], ['unknown', undefined, 50], ['wrong-type', undefined, 70], ['pending', undefined, null],
+  ])
+  for (const e of events) assert.deepEqual(semantic(seek(ix, e.t)), semantic(fold(events.slice(0, e.seq + 1))))
+})

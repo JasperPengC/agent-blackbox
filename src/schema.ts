@@ -127,7 +127,7 @@ export type MessageAgentData = { text?: string; final?: boolean }
 export type ThinkData = { text?: string }
 /** tool.call   { tool, input?, summary? } */
 export type ToolCallData = { tool?: string; input?: unknown; summary?: string }
-/** tool.result { ok, ms?, output?, error? } */
+/** tool.result { ok?, ms?, output?, error? } —— true 成功，false 失败，缺失或错类型为未知。 */
 export type ToolResultData = {
   ok?: boolean
   ms?: number

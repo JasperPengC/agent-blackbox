@@ -28,7 +28,10 @@ export type CompareCard = {
   durationMs: number
   events: number
   toolCalls: number
+  toolSuccesses: number
   toolFails: number
+  toolUnknowns: number
+  toolPending: number
   tokens: { in: number; out: number; cached: number }
   /** 估算成本（展示币种）；undefined = 有模型缺价格 */
   cost?: number
@@ -42,11 +45,14 @@ export type CompareCard = {
 
 export type MetricDelta = { left: number; right: number; abs: number; pct: number | null }
 
+type ComparableMetric = 'durationMs' | 'events' | 'toolCalls' | 'toolSuccesses' | 'toolFails' | 'toolUnknowns' | 'toolPending' |
+  'tokensIn' | 'tokensOut' | 'tokensCached' | 'cacheHitRate' | 'blockedMs' | 'checkpoints'
+
 export type CompareResult = {
   currency: string
   left: CompareCard
   right: CompareCard
-  deltas: Record<string, MetricDelta>
+  deltas: Record<ComparableMetric, MetricDelta> & { cost: MetricDelta | null }
   tools: Array<{ tool: string; left: ToolStat; right: ToolStat }>
   models: { left: string[]; right: string[]; shared: string[] }
   unpricedModels: string[]
@@ -69,7 +75,10 @@ function entryToSummary(session: SourceSession, entry: EntryWithModels): Session
     session,
     events: entry.events,
     toolCalls: entry.toolCalls,
+    toolSuccesses: entry.toolSuccesses,
     toolFails: entry.toolFails,
+    toolUnknowns: entry.toolUnknowns,
+    toolPending: entry.toolPending,
     tools: entry.tools ?? {},
     tokens: entry.tokens,
     byModel: entry.tokensByModel ?? {},
@@ -116,7 +125,10 @@ function cachedSummary(session: SourceSession): SessionSummary | undefined {
     mtime: session.mtime,
     events: summary.events,
     toolCalls: summary.toolCalls,
+    toolSuccesses: summary.toolSuccesses,
     toolFails: summary.toolFails,
+    toolUnknowns: summary.toolUnknowns,
+    toolPending: summary.toolPending,
     tokens: summary.tokens,
     durationMs: summary.durationMs,
     models: summary.models,
@@ -154,7 +166,10 @@ function cardOf(summary: SessionSummary, pricing: Pricing, unpriced: Set<string>
     durationMs: summary.durationMs,
     events: summary.events,
     toolCalls: summary.toolCalls,
+    toolSuccesses: summary.toolSuccesses,
     toolFails: summary.toolFails,
+    toolUnknowns: summary.toolUnknowns,
+    toolPending: summary.toolPending,
     tokens: summary.tokens,
     missingPrice,
     blockedMs: summary.blockedMs,
@@ -192,16 +207,19 @@ export function computeCompare(opts: CompareOptions): CompareResult {
   const left = cardOf(leftSummary, pricing, unpriced)
   const right = cardOf(rightSummary, pricing, unpriced)
 
-  const deltas: Record<string, MetricDelta> = {
+  const deltas: CompareResult['deltas'] = {
     durationMs: delta(left.durationMs, right.durationMs),
     events: delta(left.events, right.events),
     toolCalls: delta(left.toolCalls, right.toolCalls),
+    toolSuccesses: delta(left.toolSuccesses, right.toolSuccesses),
     toolFails: delta(left.toolFails, right.toolFails),
+    toolUnknowns: delta(left.toolUnknowns, right.toolUnknowns),
+    toolPending: delta(left.toolPending, right.toolPending),
     tokensIn: delta(left.tokens.in, right.tokens.in),
     tokensOut: delta(left.tokens.out, right.tokens.out),
     tokensCached: delta(left.tokens.cached, right.tokens.cached),
     cacheHitRate: delta(left.cacheHitRate, right.cacheHitRate),
-    cost: delta(left.cost ?? 0, right.cost ?? 0),
+    cost: left.cost === undefined || right.cost === undefined ? null : delta(left.cost, right.cost),
     blockedMs: delta(left.blockedMs, right.blockedMs),
     checkpoints: delta(left.checkpoints, right.checkpoints),
   }
@@ -236,7 +254,7 @@ function compareTools(
   leftTools: Record<string, ToolStat>,
   rightTools: Record<string, ToolStat>,
 ): Array<{ tool: string; left: ToolStat; right: ToolStat }> {
-  const zero: ToolStat = { calls: 0, fails: 0, ms: 0 }
+  const zero: ToolStat = { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
   const names = new Set([...Object.keys(leftTools), ...Object.keys(rightTools)])
   return [...names]
     .map((tool) => ({ tool, left: leftTools[tool] ?? zero, right: rightTools[tool] ?? zero }))

@@ -54,7 +54,9 @@ export type AgentState = {
   tokens: TokenTally
   costUsd: number
   calls: number
+  successes: number
   fails: number
+  unknowns: number
   files: number
   /** 被谁挡住（session id） */
   blockedBy?: string
@@ -92,7 +94,9 @@ export type Stats = {
   events: number
   sessions: number
   toolCalls: number
+  toolSuccesses: number
   toolFails: number
+  toolUnknowns: number
   edges: number
   errors: number
   files: number
@@ -133,7 +137,9 @@ export function initialState(runId = 'run'): RunState {
       events: 0,
       sessions: 0,
       toolCalls: 0,
+      toolSuccesses: 0,
       toolFails: 0,
+      toolUnknowns: 0,
       edges: 0,
       errors: 0,
       files: 0,
@@ -186,7 +192,9 @@ function ensureAgent(s: RunState, e: Event): AgentState {
     tokens: { in: 0, out: 0, cached: 0 },
     costUsd: 0,
     calls: 0,
+    successes: 0,
     fails: 0,
+    unknowns: 0,
     files: 0,
     blockedMs: 0,
     done: false,
@@ -342,10 +350,15 @@ export function reduce(s: RunState, e: Event): void {
     }
     case 'tool.result': {
       if (!agent) break
-      const ok = asBool(d['ok'], true)
-      if (!ok) {
+      if (d['ok'] === true) {
+        agent.successes++
+        s.stats.toolSuccesses++
+      } else if (d['ok'] === false) {
         agent.fails++
         s.stats.toolFails++
+      } else {
+        agent.unknowns++
+        s.stats.toolUnknowns++
       }
       agent.tool = undefined
       agent.call = undefined
@@ -436,7 +449,7 @@ export function fold(events: Event[], runId?: string): RunState {
 
 export type Checkpoint = { t: number; seq: number; state: RunState }
 
-export type ToolAgg = { calls: number; fails: number; ms: number }
+export type ToolAgg = { calls: number; successes: number; fails: number; unknowns: number; ms: number }
 
 /** 工具调用的时间跨度（瀑布图用）。end 为 null 表示"还在跑"。 */
 export type SpanRec = {
@@ -446,7 +459,7 @@ export type SpanRec = {
   summary: string
   start: number
   end: number | null
-  ok: boolean
+  ok?: boolean
 }
 
 export type UsagePoint = { t: number; in: number; out: number; cached: number }
@@ -498,7 +511,7 @@ export function feedAgg(agg: Agg, e: Event): void {
 
   if (e.kind === 'tool.call') {
     const tool = asStr(e.data['tool'], 'tool')
-    const rec = agg.tools[tool] ?? { calls: 0, fails: 0, ms: 0 }
+    const rec = agg.tools[tool] ?? { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
     rec.calls++
     agg.tools[tool] = rec
     if (e.call) {
@@ -511,7 +524,6 @@ export function feedAgg(agg: Agg, e: Event): void {
         summary: asStr(e.data['summary'], tool),
         start: e.t,
         end: null,
-        ok: true,
       })
     }
     return
@@ -520,26 +532,24 @@ export function feedAgg(agg: Agg, e: Event): void {
   if (e.kind === 'tool.result') {
     const callId = e.call
     const open = callId ? agg.open.get(callId) : undefined
-    const failed = !asBool(e.data['ok'], true)
+    const ok = typeof e.data['ok'] === 'boolean' ? e.data['ok'] : undefined
+    const tool = open?.tool ?? asStr(e.data['tool'], 'unknown')
+    const rec = agg.tools[tool] ?? { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
+    if (ok === true) rec.successes++
+    else if (ok === false) rec.fails++
+    else rec.unknowns++
     if (open) {
-      const rec = agg.tools[open.tool] ?? { calls: 0, fails: 0, ms: 0 }
-      if (failed) rec.fails++
       rec.ms += Math.max(0, asNum(e.data['ms'], e.t - open.at))
-      agg.tools[open.tool] = rec
       agg.open.delete(callId!)
-    } else {
-      const tool = asStr(e.data['tool'], 'unknown')
-      const rec = agg.tools[tool] ?? { calls: 0, fails: 0, ms: 0 }
-      if (failed) rec.fails++
-      agg.tools[tool] = rec
     }
+    agg.tools[tool] = rec
     if (callId) {
       const idx = agg.spanIndex.get(callId)
       if (idx !== undefined) {
         const span = agg.spans[idx]
         if (span) {
           span.end = e.t
-          span.ok = !failed
+          span.ok = ok
         }
       }
     }
