@@ -1,0 +1,130 @@
+✖ 实时投影：following=false、playing=false 时同时间追加更新当前状态并保留播放头 (45.401063ms)
+✖ 实时投影：following=false、playing=true 时同时间追加更新当前状态并保留播放头 (19.65942ms)
+✖ 实时投影：暂停追加保留已选失败 seq、详情和导航位置 (19.192887ms)
+✖ 实时投影：刷新前的异步 seek 响应不能覆盖追加后的当前投影 (14.78294ms)
+✖ 实时投影：同时间原生重建更新当前投影，并清除旧失败序号和详情 (20.604175ms)
+✔ 实时投影：following=true 时仍推进到新增日志末尾 (13.955967ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 1
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 305.622847
+
+✖ failing tests:
+
+test at test/live-projection.test.ts:80:3
+✖ 实时投影：following=false、playing=false 时同时间追加更新当前状态并保留播放头 (45.401063ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  -   4,
+      2,
+      1,
+      1,
+  +   0
+    ]
+
+      at file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:90:14
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withApp (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:72:5)
+      at async TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:83:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 2, 1, 1, 0 ],
+    expected: [ 4, 2, 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/live-projection.test.ts:80:3
+✖ 实时投影：following=false、playing=true 时同时间追加更新当前状态并保留播放头 (19.65942ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  -   4,
+      2,
+      1,
+      1,
+  +   0
+    ]
+
+      at file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:90:14
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withApp (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:72:5)
+      at async TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:83:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 2, 1, 1, 0 ],
+    expected: [ 4, 2, 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/live-projection.test.ts:101:1
+✖ 实时投影：暂停追加保留已选失败 seq、详情和导航位置 (19.192887ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  3 !== 5
+
+      at file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:114:12
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withApp (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:72:5)
+      at async TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:106:3)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 5,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/live-projection.test.ts:129:1
+✖ 实时投影：刷新前的异步 seek 响应不能覆盖追加后的当前投影 (14.78294ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  2 !== 4
+
+      at file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:152:12
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withApp (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:72:5)
+      at async TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:132:3)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 4,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/live-projection.test.ts:157:1
+✖ 实时投影：同时间原生重建更新当前投影，并清除旧失败序号和详情 (20.604175ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  5 !== 7
+
+      at file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:175:12
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async withApp (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:72:5)
+      at async TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/live-projection.test.ts:166:3)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 5,
+    expected: 7,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

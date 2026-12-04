@@ -1,0 +1,32 @@
+{
+  "baselineRevision": "6c58eb9611d89f3052d2b8ac9b405cd639bf0d47",
+  "wholeBranchReviewedThrough": "d04dacefc1440ef63f8ac9ea1180ff92fad74734",
+  "fixRevision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+  "wholeBranchReview": { "critical": 0, "important": 3, "minor": 0 },
+  "scopedReview": {
+    "reviewer": "/root/final_fix_review",
+    "findings": [
+      {
+        "issue": "Cross-session call ID collisions in aggregates, spans and pending reports",
+        "verdict": "ADDRESSED",
+        "evidence": ["src/projector.ts:255", "src/projector.ts:543", "src/projector.ts:582", "src/report.ts:393", "src/report.ts:440"]
+      },
+      {
+        "issue": "Unsafe or duplicate query sequence and lost appends after extreme source sequence",
+        "verdict": "ADDRESSED",
+        "evidence": ["src/session-source.ts:54", "src/event-cache.ts:26", "src/snapshot-cache.ts:27"]
+      },
+      {
+        "issue": "Paused live projection stays stale after same-time append; selected failure cursor must survive",
+        "verdict": "ADDRESSED",
+        "evidence": ["web/app.js:1257", "web/app.js:927", "web/app.js:951", "web/failure-navigation.js:19"]
+      }
+    ],
+    "newBreakage": { "critical": 0, "important": 0, "minor": 0 },
+    "outOfScopeObservations": [],
+    "verdict": "All three findings addressed; no new Critical or Important breakage",
+    "checks": "Reviewed fix diff and recorded focused pairing 5/5, query 3/3, live 6/6, cache 3/3 plus full 168/168/typecheck/build. No unresolved doubt required additional focused tests."
+  },
+  "localOnly": true,
+  "automationCreated": false
+}

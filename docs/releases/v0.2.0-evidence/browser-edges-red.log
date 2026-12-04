@@ -1,0 +1,12 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 10000ms exceeded.
+    at pausedLiveAcceptance (/Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/.superpowers/sdd/2026-12-04-v02-reliability/browser-acceptance.mjs:276:16)
+    at async file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/.superpowers/sdd/2026-12-04-v02-reliability/browser-acceptance.mjs:349:46 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.18.0

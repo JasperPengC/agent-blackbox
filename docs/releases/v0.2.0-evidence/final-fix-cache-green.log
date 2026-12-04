@@ -1,0 +1,11 @@
+✔ 三态结果: 解码缓存、总览缓存与首屏快照往返保持未知和等待 (15.452886ms)
+✔ 调用与序号语义：旧 v5 events 缓存不能恢复过期投影 (1.04466ms)
+✔ 调用与序号语义：旧 v5 snapshot 缓存不能恢复过期投影 (0.910658ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 171.546115

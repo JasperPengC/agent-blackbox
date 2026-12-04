@@ -106,7 +106,89 @@
       "scenario": "unknown result does not create failures",
       "unknowns": 1,
       "failureCount": 0
+    },
+    {
+      "scenario": "paused same-time append refreshes KPI and preserves exact failure cursor; future append keeps playback time",
+      "selected": {
+        "t": 1000,
+        "playing": false,
+        "following": false,
+        "cursor": 4,
+        "drawer": 4
+      },
+      "final": {
+        "t": 1000,
+        "events": 7,
+        "cursor": 6,
+        "drawer": 6
+      },
+      "apiEvents": 7
+    },
+    {
+      "scenario": "two sessions reuse call ID without outcome or span collision",
+      "stats": {
+        "events": 4,
+        "sessions": 2,
+        "toolCalls": 2,
+        "toolSuccesses": 1,
+        "toolFails": 1,
+        "toolUnknowns": 0,
+        "toolPending": 0,
+        "edges": 0,
+        "errors": 0,
+        "files": 0,
+        "tokens": {
+          "in": 0,
+          "out": 0,
+          "cached": 0
+        },
+        "costUsd": 0,
+        "blockedMs": 0
+      },
+      "spans": [
+        {
+          "call": "c",
+          "tool": "parent_tool",
+          "session": "parent",
+          "agent": "parent",
+          "summary": "parent_tool",
+          "start": 0,
+          "end": 1000,
+          "ok": false
+        },
+        {
+          "call": "c",
+          "tool": "child_tool",
+          "session": "child",
+          "agent": "child",
+          "summary": "child_tool",
+          "start": 0,
+          "end": 1000,
+          "ok": true
+        }
+      ],
+      "reportPending": 0
+    },
+    {
+      "scenario": "MAX_SAFE_INTEGER source seq, valid failure navigation, surviving append and identical cold read",
+      "first": 1,
+      "next": 2,
+      "apiSeqs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "sourceSeqs": [
+        9007199254740991,
+        0,
+        1,
+        2
+      ]
     }
   ],
-  "errors": []
+  "errors": [],
+  "runtime": "v24.18.0",
+  "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+  "screenshotsReviewed": 6
 }

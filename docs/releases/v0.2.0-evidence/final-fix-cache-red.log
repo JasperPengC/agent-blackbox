@@ -1,0 +1,135 @@
+✔ 三态结果: 解码缓存、总览缓存与首屏快照往返保持未知和等待 (20.498193ms)
+✖ 调用与序号语义：旧 v5 events 缓存不能恢复过期投影 (2.712679ms)
+✖ 调用与序号语义：旧 v5 snapshot 缓存不能恢复过期投影 (2.367707ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202.005252
+
+✖ failing tests:
+
+test at test/tool-outcome-cache.test.ts:89:3
+✖ 调用与序号语义：旧 v5 events 缓存不能恢复过期投影 (2.712679ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + {
+  +   bytes: 157,
+  +   diagnostics: {
+  +     issues: [],
+  +     rawEvents: 0,
+  +     salvagedLines: null,
+  +     skippedLines: null,
+  +     truncatedEvents: 0
+  +   },
+  +   events: [
+  +     {
+  +       agent: 'a',
+  +       data: {},
+  +       kind: 'error',
+  +       run: 'r',
+  +       seq: 0,
+  +       session: 's',
+  +       t: 1000,
+  +       v: 1
+  +     }
+  +   ]
+  + }
+  - undefined
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/tool-outcome-cache.test.ts:111:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { events: [ [Object] ], diagnostics: { skippedLines: null, salvagedLines: null, rawEvents: 0, truncatedEvents: 0, issues: [] }, bytes: 157 },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/tool-outcome-cache.test.ts:89:3
+✖ 调用与序号语义：旧 v5 snapshot 缓存不能恢复过期投影 (2.367707ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + {
+  +   bytes: 272,
+  +   duration: 1000,
+  +   events: {
+  +     count: 1,
+  +     events: [
+  +       {
+  +         agent: 'a',
+  +         data: {},
+  +         kind: 'error',
+  +         run: 'r',
+  +         seq: 0,
+  +         session: 's',
+  +         t: 1000,
+  +         v: 1
+  +       }
+  +     ],
+  +     from: 0,
+  +     to: 1000
+  +   },
+  +   meta: {
+  +     failureCount: 1,
+  +     tools: {
+  +       wrongTool: {
+  +         fails: 1
+  +       }
+  +     }
+  +   },
+  +   query: {
+  +     buckets: 140,
+  +     eventLimit: 400,
+  +     spanLimit: 2500
+  +   },
+  +   series: {
+  +     buckets: []
+  +   },
+  +   spans: {
+  +     count: 1,
+  +     from: 0,
+  +     spans: [
+  +       {
+  +         agent: 'same-name',
+  +         call: 'shared',
+  +         end: null
+  +       }
+  +     ],
+  +     to: 1000
+  +   },
+  +   state: {
+  +     attribution: {},
+  +     state: {
+  +       seq: 9007199254740991
+  +     }
+  +   },
+  +   v: 5
+  + }
+  - undefined
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/tool-outcome-cache.test.ts:111:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { v: 5, duration: 1000, query: { buckets: 140, spanLimit: 2500, eventLimit: 400 }, meta: { failureCount: 1, tools: [Object] }, series: { buckets: [] }, state: { state: [Object], attribution: {} }, spans: { from: 0, to: 1000, count: 1, spans: [Array] }, events: { from: 0, to: 1000, count: 1, events: [Array] }, bytes: 272 },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
