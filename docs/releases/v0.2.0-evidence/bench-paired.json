@@ -1,0 +1,54 @@
+{
+  "runtime": "v24.18.0",
+  "eventCount": 100000,
+  "results": [
+    {
+      "round": 0,
+      "warmup": true,
+      "name": "baseline",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    223.68ms\n堆内存增量    9.4 MB\n\nseek 中位     146µs\nseek p95      293µs\nseek max      582µs\nseek 无检查点 29.91ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 0,
+      "warmup": true,
+      "name": "current",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    235.76ms\n堆内存增量    5.6 MB\n\nseek 中位     161µs\nseek p95      368µs\nseek max      553µs\nseek 无检查点 79.07ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 1,
+      "warmup": false,
+      "name": "current",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    250.75ms\n堆内存增量    5.6 MB\n\nseek 中位     178µs\nseek p95      390µs\nseek max      1.07ms\nseek 无检查点 61.42ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 1,
+      "warmup": false,
+      "name": "baseline",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    273.13ms\n堆内存增量    10.9 MB\n\nseek 中位     171µs\nseek p95      376µs\nseek max      816µs\nseek 无检查点 27.60ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 2,
+      "warmup": false,
+      "name": "baseline",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    248.32ms\n堆内存增量    11.0 MB\n\nseek 中位     151µs\nseek p95      300µs\nseek max      480µs\nseek 无检查点 38.89ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 2,
+      "warmup": false,
+      "name": "current",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    234.51ms\n堆内存增量    5.5 MB\n\nseek 中位     217µs\nseek p95      414µs\nseek max      846µs\nseek 无检查点 63.33ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 3,
+      "warmup": false,
+      "name": "current",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    282.94ms\n堆内存增量    5.6 MB\n\nseek 中位     185µs\nseek p95      447µs\nseek max      916µs\nseek 无检查点 46.21ms  ← 对照（从 0 折叠一次）\n"
+    },
+    {
+      "round": 3,
+      "warmup": false,
+      "name": "baseline",
+      "output": "\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    222.87ms\n堆内存增量    9.4 MB\n\nseek 中位     136µs\nseek p95      297µs\nseek max      712µs\nseek 无检查点 37.56ms  ← 对照（从 0 折叠一次）\n"
+    }
+  ]
+}

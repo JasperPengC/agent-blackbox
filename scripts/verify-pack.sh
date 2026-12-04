@@ -46,10 +46,14 @@ curl -sf "http://127.0.0.1:7911/api/health" >/dev/null || { echo "✖ /api/healt
 echo "  /api/health ok"
 curl -sf "http://127.0.0.1:7911/api/meta" | grep -q '"run"' || { echo "✖ /api/meta 异常" >&2; exit 1; }
 echo "  /api/meta ok"
+curl -sf "http://127.0.0.1:7911/api/failures?direction=first" | grep -qE '"count":.*"event":' || { echo "✖ /api/failures 异常" >&2; exit 1; }
+echo "  /api/failures ok"
 curl -sf -o /dev/null "http://127.0.0.1:7911/" || { echo "✖ 首页不可用" >&2; exit 1; }
 echo "  web 资源 ok"
 curl -sf -o /dev/null "http://127.0.0.1:7911/app.js" || { echo "✖ 静态资源路径错误" >&2; exit 1; }
 echo "  静态资源路径 ok"
+curl -sf -o /dev/null "http://127.0.0.1:7911/failure-navigation.js" || { echo "✖ 失败导航模块不可用" >&2; exit 1; }
+echo "  failure-navigation.js ok"
 
 echo ""
 echo "✓ 发布包冒烟通过（安装 / CLI / 本地服务 / 静态资源 全部可用）"

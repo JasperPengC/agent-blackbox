@@ -1,0 +1,17 @@
+
+> agent-blackbox@0.2.0 bench
+> node scripts/bench.ts 100000
+
+
+事件数        100,000
+NDJSON 体积   19.8 MB
+逻辑时长      628.5 min
+检查点        250 个（每 400 事件）
+
+buildIndex    368.39ms
+堆内存增量    5.6 MB
+
+seek 中位     239µs
+seek p95      474µs
+seek max      991µs
+seek 无检查点 81.17ms  ← 对照（从 0 折叠一次）

@@ -1,0 +1,90 @@
+[
+  {
+    "name": "tests",
+    "command": "npm test",
+    "exitCode": 0,
+    "elapsedMs": 12489,
+    "tail": [
+      "✔ 浏览器瀑布: 无新调用时跨越返回边界更新 false 结果 (2.097929ms)",
+      "✔ 浏览器瀑布: 无新调用时跨越返回边界更新 undefined 结果 (2.170596ms)",
+      "✔ 浏览器瀑布: onlyFail 在返回后显示失败，倒带后隐藏失败 (1.528159ms)",
+      "✔ 浏览器 KPI: 超过 2500 跨度时等待数仍来自完整前缀，倒带后也准确 (16.421928ms)",
+      "ℹ tests 152",
+      "ℹ suites 0",
+      "ℹ pass 152",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 12197.94143"
+    ]
+  },
+  {
+    "name": "typecheck",
+    "command": "npm run typecheck",
+    "exitCode": 0,
+    "elapsedMs": 1711,
+    "tail": [
+      "> agent-blackbox@0.2.0 typecheck",
+      "> tsc --noEmit"
+    ]
+  },
+  {
+    "name": "build",
+    "command": "npm run build",
+    "exitCode": 0,
+    "elapsedMs": 1437,
+    "tail": [
+      "> agent-blackbox@0.2.0 build",
+      "> tsc -p tsconfig.build.json"
+    ]
+  },
+  {
+    "name": "pack",
+    "command": "bash scripts/verify-pack.sh",
+    "exitCode": 0,
+    "elapsedMs": 4428,
+    "tail": [
+      "    逻辑时长     39.5s",
+      "  终端回放 ok",
+      "  adapters ok",
+      "▸ 启动一次本地服务并请求 API",
+      "  /api/health ok",
+      "  /api/meta ok",
+      "  /api/failures ok",
+      "  web 资源 ok",
+      "  静态资源路径 ok",
+      "  failure-navigation.js ok",
+      "",
+      "✓ 发布包冒烟通过（安装 / CLI / 本地服务 / 静态资源 全部可用）"
+    ]
+  },
+  {
+    "name": "plugin-pack",
+    "command": "npm run plugin:pack",
+    "exitCode": 0,
+    "elapsedMs": 1657,
+    "tail": [
+      "> node scripts/build-plugin-package.mjs",
+      "",
+      "▸ building core (tsc)",
+      "",
+      "> agent-blackbox@0.2.0 build",
+      "> tsc -p tsconfig.build.json",
+      "",
+      "▸ copying core",
+      "▸ copying renderer",
+      "▸ copying fixture and license",
+      "  payload: 580 KB",
+      "  plugin package ready"
+    ]
+  },
+  {
+    "name": "bench",
+    "command": "npm run bench",
+    "runtime": "v24.18.0",
+    "exitCode": 0,
+    "note": "Core benchmark retained; final changes affect browser focus, colors and documentation.",
+    "output": "\n> agent-blackbox@0.2.0 bench\n> node scripts/bench.ts 100000\n\n\n事件数        100,000\nNDJSON 体积   19.8 MB\n逻辑时长      628.5 min\n检查点        250 个（每 400 事件）\n\nbuildIndex    368.39ms\n堆内存增量    5.6 MB\n\nseek 中位     239µs\nseek p95      474µs\nseek max      991µs\nseek 无检查点 81.17ms  ← 对照（从 0 折叠一次）\n"
+  }
+]

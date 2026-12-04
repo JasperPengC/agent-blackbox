@@ -2479,7 +2479,8 @@ function renderFailureNavigation() {
   for (const group of document.querySelectorAll('.failure-nav')) group.setAttribute('aria-busy', String(nav.busy))
 }
 
-async function jumpFailure(direction) {
+async function jumpFailure(direction, trigger = document.activeElement) {
+  const returnFocus = $('#drawer').hidden ? trigger : lastFocus
   const gen = dataGen
   const selection = ++seekSeq
   setPlaying(false)
@@ -2488,14 +2489,14 @@ async function jumpFailure(direction) {
     const event = await failureNav.navigate(direction)
     if (!event || gen !== dataGen || selection !== seekSeq) return
     if (!await seek(event.t, { failure: true }) || gen !== dataGen || failureNav.state.seq !== event.seq) return
-    openDrawer(event)
+    openDrawer(event, returnFocus)
   } catch (err) {
     if (gen === dataGen && err.name !== 'AbortError') showError(err)
   }
 }
 
-function openDrawer(data) {
-  if ($('#drawer').hidden) lastFocus = document.activeElement
+function openDrawer(data, returnFocus = document.activeElement) {
+  if ($('#drawer').hidden) lastFocus = returnFocus
   drawerData = data
   const isEvent = Boolean(data.kind)
   $('#drawerTitle').textContent = isEvent
@@ -2745,7 +2746,7 @@ function bindEvents() {
     }
   })
   document.querySelectorAll('[data-failure]').forEach((button) => {
-    button.addEventListener('click', () => void jumpFailure(button.dataset.failure))
+    button.addEventListener('click', () => void jumpFailure(button.dataset.failure, button))
   })
   $('#drawerClose').addEventListener('click', closeDrawer)
   $('#drawerBackdrop').addEventListener('click', closeDrawer)

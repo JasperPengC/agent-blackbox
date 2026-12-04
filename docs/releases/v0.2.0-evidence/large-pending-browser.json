@@ -1,0 +1,23 @@
+{
+  "stats": {
+    "events": 5003,
+    "sessions": 1,
+    "toolCalls": 2501,
+    "toolSuccesses": 2500,
+    "toolFails": 0,
+    "toolUnknowns": 0,
+    "toolPending": 1,
+    "edges": 0,
+    "errors": 0,
+    "files": 0,
+    "tokens": {
+      "in": 0,
+      "out": 0,
+      "cached": 0
+    },
+    "costUsd": 0,
+    "blockedMs": 0
+  },
+  "spanCount": 2501,
+  "kpi": "事件\n5003\n4 类事件\n时长\n0:05\n1 个 agent 在跑\n工具调用\n2501\n成功 2500 · 失败 0 · 未知 0 · 等待 1\n阻塞\n—\n无 agent 阻塞\n输入 token\n0\n缓存命中 0%\n输出 token\n0\n0 次请求"
+}

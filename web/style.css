@@ -99,7 +99,7 @@
   --text: #0f172a;
   --text-2: #334155;
   --text-3: #475569;
-  --text-4: #5b6b81;
+  --text-4: #59687e;
 
   --accent: #0369a1;
   --accent-dim: rgba(3, 105, 161, 0.10);
@@ -464,7 +464,7 @@ main {
 .drawer-head .icon-btn { margin-left: auto; }
 .drawer-body {
   margin: 0; padding: var(--sp-3) var(--sp-4); overflow: auto; flex: 1;
-  font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.6; color: #cfe0f7;
+  font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.6; color: var(--text-2);
   white-space: pre-wrap; word-break: break-word; background: var(--code-bg);
 }
 .drawer-foot { display: flex; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
@@ -743,7 +743,7 @@ body.no-span .wf-pane .pane-head { padding-bottom: 4px; }
 :root[data-theme='light'] .agent-feed div.k-err { border-color: rgba(185, 28, 28, .5); color: #b91c1c; }
 :root[data-theme='light'] .agent-feed div.k-msg { border-color: rgba(109, 40, 217, .4); color: #6d28d9; }
 :root[data-theme='light'] .rrow.is-err .d { color: #b91c1c; }
-:root[data-theme='light'] .pill-btn.on { background: rgba(4, 120, 87, .10); border-color: rgba(4, 120, 87, .4); color: #047857; }
+:root[data-theme='light'] .pill-btn.on { background: rgba(4, 120, 87, .10); border-color: rgba(4, 120, 87, .4); color: #047451; }
 :root[data-theme='light'] .chipbtn.on { color: #fff; background: var(--accent); }
 :root[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 :root[data-theme='light'] .live-pill { color: #047857; }

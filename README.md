@@ -14,12 +14,17 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 
 <sub>暗色主题 · 4× 回放 · 合成会话 · [亮色录屏](docs/playback-light.gif) · 网速慢可以看[静态截图](docs/light.png)</sub>
 
+当前核心版本 **v0.2.0 为本地待发布版本**。功能、复现命令与验收证据见
+[v0.2.0 验收记录](docs/releases/v0.2.0-acceptance.md)；DSH 插件在独立仓库发版。
+
 ## 功能
 
 **回放**
 - 时间轴缩放、框选、0.25×–8× 播放；焦点跟随自动跳过空闲并追踪当前工具 / 事件 / agent
 - 工具瀑布（按耗时着色）与事件检查器（搜索、类型筛选、完整 payload）
 - 回放时事件与工具随播放头逐步揭示，不会一次性铺满整窗
+- 工具成功 / 失败 / 未知与等待结果分别计数；首次、上一个、下一个失败直接打开事件详情
+- 解析诊断展示丢弃行、降级保留、raw 与截断事件，以及完整文件 / 尾部窗口的读取范围
 
 **分析**
 - 会话总览：事件、时长、工具成功率、token、成本排行
@@ -58,7 +63,36 @@ node src/cli.ts sessions     # 列出本机会话
 node src/cli.ts ui <文件>    # 打开指定会话
 node src/cli.ts live         # 实时跟随最新会话
 node src/cli.ts overview     # 终端成本排行
+node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析问题样例
 ```
+
+## v0.2.0：统计可信度与失败排查
+
+- `tool.result.data.ok` 只有 `true` / `false` 才表示明确成功 / 失败；缺失或类型错误为未知。
+  Codex 根据结构化错误、退出码或标准执行结果头判定，正文出现 `error` 不自动算失败。
+  尚无返回的调用单列为等待结果；成功率 = 成功 /（成功 + 失败），排除未知与等待。
+- 成本依赖本地价格表。对比中缺价的一侧显示“未知”，任一侧缺价时成本差额与百分比
+  不计算（API 的 `deltas.cost` 为 `null`）；已定价的真实零成本仍可比较。
+- `/api/meta` 的 `coverage` 是 `full` / `tail`，仅说明本次文件字节读取范围；
+  `diagnostics` 包含 `skippedLines`（丢弃）、`salvagedLines`（降级为 raw）、
+  `rawEvents`、`truncatedEvents` 与最多 20 条带文件行号的 `issues`。
+  NDJSON 实时追加累计计数，半行补全前不计坏行，重复读取不重复累计。
+  原生适配器的前两项为 `null`，界面显示“行损失未计量”；完整文件不保证所有上游信息已保留。
+  raw 内容截断会显示标记。警告不阻止正常事件回放，切换会话清空旧诊断。
+- 底栏和详情抽屉的“首次失败 / 上一个 / 下一个”按钮按 `seq` 导航，只包含 `error`
+  和明确 `ok:false` 的工具返回；未知结果不进入失败集合。同时间戳的失败逐一定位，
+  点击时暂停播放并显示详情，首尾不循环；按钮支持 Tab 与 Enter，边界按钮禁用。
+- `GET /api/failures?direction=first` 返回 `{ count, index, event }`（`index` 从 0 开始）。
+  `direction=next&seq=4` 与 `direction=previous&seq=5` 严格按序号前后查找；
+  无目标时 `index` / `event` 为 `null`。非法方向、不符合安全非负整数要求的 `seq` 或前后导航缺少
+  `seq` 返回 400。支持与 `/api/meta` 相同的 `file` / `full=1` 会话参数，无需下载全部 payload。
+- 事件 envelope 仍为 schema v1，共 **17 种事件**。NDJSON 查询需重排冲突序号时，
+  可选 `sourceSeq` 保留原始序号；降级原行没有有效序号时为 `null`。原始文件保持只读。
+
+![统计可信度、解析诊断与失败导航（暗色）](docs/reliability-dark.png)
+
+[亮色](docs/reliability-light.png) · [窄屏暗色](docs/reliability-narrow.png) · [窄屏亮色](docs/reliability-narrow-light.png) ·
+[失败详情](docs/reliability-failure.png) · [未知成本比较](docs/reliability-compare.png)
 
 ## DSH 插件
 
@@ -78,13 +112,14 @@ dshmarket 目录同样有收录：
 ## 实现
 
 - **事件溯源**：任意时刻状态 = 对前缀事件的 fold；检查点让 seek 与事件总数无关
-- **适配器**：DSH / Claude Code / Codex / ACP / NDJSON → 统一事件模型（16 种事件）
-- **索引**：解码一次、按间隔建检查点、落盘缓存；HTTP API + 原生 JS 渲染
+- **适配器**：DSH / Claude Code / Codex / ACP / NDJSON → 统一事件模型（17 种事件）
+- **索引**：按间隔建检查点、落盘缓存；NDJSON 增量追加，原生会话变化后重新解码建索引；HTTP API + 原生 JS 渲染
 
 ## 性能
 
-Intel Mac（Core i7-10700 @ 2.90 GHz，macOS 14.8.9）、Node 24.18、Chrome 155，
-合成 fixture 与 47 MB 真实会话实测。Apple silicon 上预计更快。
+以下为 v0.1.0 留存样本：Intel Mac（Core i7-10700 @ 2.90 GHz，macOS 14.8.9）、
+Node 24.18、Chrome 155，合成 fixture 与 47 MB 会话实测。
+v0.2.0 的同机基线与最终样本见 [验收记录](docs/releases/v0.2.0-acceptance.md)，不据单次样本推断普遍性能改善。
 
 | 指标 | 数值 |
 | --- | --- |
@@ -108,7 +143,10 @@ Intel Mac（Core i7-10700 @ 2.90 GHz，macOS 14.8.9）、Node 24.18、Chrome 155
 ## 已知限制
 
 - 暂不支持 OpenCode / Pi 会话格式
-- 超过 24 MB 的会话只加载尾部 8 MB；该模式不合并文件中段的子 agent 目录
+- 原生会话超过 24 MB 默认读取尾部 8 MB；可用界面“加载全部”或 `full=1` 请求完整文件。
+  尾部模式不会合并窗口外的子 agent 目录；读取范围与上游信息保留程度是不同概念
+- 原生会话变化后重新解码所选文件范围并重建索引，刷新会关闭旧事件详情。
+  原地重写若事件数、时长、失败数和诊断摘要均未改变，需手动刷新页面
 - Claude Code 的 sidechain 事件暂未聚合为独立 lane
 - 插件目前针对 DSH 验证；其他编辑器可用独立服务模式
 
