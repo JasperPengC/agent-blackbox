@@ -1,6 +1,14 @@
 {
   "runtime": "v24.18.0",
   "eventCount": 100000,
+  "baselineRevision": "6c58eb9611d89f3052d2b8ac9b405cd639bf0d47",
+  "currentCoreRevision": "fb2c33388ffd11ebf9cc1e108068c79394bc9ba1",
+  "currentCoreUnchangedThrough": "3f6caaea9a6aa23de1db9fce3aa63866a1e524b7",
+  "baselinePreparation": "git archive of baselineRevision: src, scripts/bench.ts, fixtures/mission-demo.ndjson and package.json into a temporary directory.",
+  "currentWorkspaceNote": "Task 4 UI and documentation edits were in progress; core TypeScript files were unchanged.",
+  "command": ["node", "scripts/bench.ts", "100000"],
+  "processIsolation": "Each result uses a fresh process launched with process.execPath, Node.js v24.18.0.",
+  "method": "Round 0 runs one excluded warmup per side. Rounds 1-3 run three measured samples per side in interleaved pairs with alternating order.",
   "results": [
     {
       "round": 0,
