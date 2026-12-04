@@ -87,6 +87,14 @@ test('parseNdjson: lenient 模式把结构不合法的行降级为 raw 而不是
   assert.equal(lenient.events[0]!.kind, 'raw')
 })
 
+test('坏 JSON 被丢弃，未知类型保留为 raw', () => {
+  const badKind = { v: 1, seq: 0, t: 0, run: 'r', session: 's', agent: 'a', kind: 'future', data: {} }
+  const parsed = parseNdjson('not json\n' + JSON.stringify(badKind) + '\n', true)
+  assert.equal(parsed.skipped, 1)
+  assert.equal(parsed.salvaged, 1)
+  assert.equal(parsed.events.length, 1)
+})
+
 test('parseNdjson: 乱序 seq 会被稳定排序', () => {
   const ev = (seq: number): string =>
     serializeEvent({ v: 1, seq, t: seq, run: 'r', session: '', agent: '', kind: 'raw', data: {} })

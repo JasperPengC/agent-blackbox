@@ -14,6 +14,10 @@ import { zstdCompressSync } from 'node:zlib'
 
 // node:test 里 worker 会拖住进程退出：强制主线程解码
 process.env['BLACKBOX_NO_WORKER'] = '1'
+const roots = mkdtempSync(join(tmpdir(), 'bb-live-roots-'))
+process.env['DSH_SESSIONS_DIR'] = join(roots, 'dsh')
+process.env['CLAUDE_PROJECTS_DIR'] = join(roots, 'claude')
+process.env['CODEX_SESSIONS_DIR'] = join(roots, 'codex')
 
 import { openSessionSource } from '../src/session-source.ts'
 
@@ -56,4 +60,22 @@ test('follow 会话：文件没变时 reload 不重复解码（返回同一索�
   const first = src.reload()
   const second = src.reload()
   assert.equal(first, second, '未变化的文件应复用同一个索引实例')
+})
+
+test('follow 原生会话：raw 追加后诊断重算，重复 reload 不累计', async () => {
+  const { file, append } = makeSession()
+  const src = openSessionSource(file, true)
+  src.reload()
+  await src.whenReady?.()
+  src.reload()
+  assert.ok(src.diagnostics, '原生数据源应交付诊断')
+  assert.equal(src.diagnostics.rawEvents, 0)
+  append({ type: 'future-kind', data: { content: 'x'.repeat(5000) } })
+  const next = src.reload()
+  assert.equal(src.diagnostics.rawEvents, 1)
+  assert.equal(src.diagnostics.truncatedEvents, 1)
+  assert.equal(next.events.filter((event) => event.kind === 'raw').length, 1)
+  const once = structuredClone(src.diagnostics)
+  src.reload()
+  assert.deepEqual(src.diagnostics, once)
 })

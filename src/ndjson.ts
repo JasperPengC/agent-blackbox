@@ -34,6 +34,8 @@ export type ParseResult = {
   events: Event[]
   /** 被丢弃的行数（非法 JSON / envelope 不合法） */
   skipped: number
+  /** 结构不合法但降级保留为 raw 的行数 */
+  salvaged: number
   /** 最多保留前 20 条错误，够定位就行 */
   issues: ParseIssue[]
 }
@@ -44,10 +46,11 @@ export type ParseResult = {
  * @param lenient 为 true 时，kind 未知的行会降级为 `raw` 事件而不是丢弃。
  *                录制未知 runtime 的输出时用得上。
  */
-export function parseNdjson(text: string, lenient = false): ParseResult {
+export function parseNdjson(text: string, lenient = false, seqBase = 0): ParseResult {
   const events: Event[] = []
   const issues: ParseIssue[] = []
   let skipped = 0
+  let salvaged = 0
   const lines = text.split('\n')
 
   for (let i = 0; i < lines.length; i++) {
@@ -73,9 +76,9 @@ export function parseNdjson(text: string, lenient = false): ParseResult {
 
     if (lenient && typeof obj === 'object' && obj !== null) {
       const o = obj as Record<string, unknown>
-      const salvaged: Event = {
+      const event: Event = {
         v: SCHEMA_VERSION,
-        seq: typeof o.seq === 'number' ? o.seq : events.length,
+        seq: typeof o.seq === 'number' ? o.seq : seqBase + events.length,
         t: typeof o.t === 'number' ? o.t : 0,
         run: typeof o.run === 'string' && o.run ? o.run : 'imported',
         session: typeof o.session === 'string' ? o.session : '',
@@ -83,8 +86,8 @@ export function parseNdjson(text: string, lenient = false): ParseResult {
         kind: 'raw',
         data: { stream: 'salvaged', line },
       }
-      events.push(salvaged)
-      skipped++
+      events.push(event)
+      salvaged++
       if (issues.length < 20) issues.push({ line: i + 1, error: `${res.error} (降级为 raw)` })
       continue
     }
@@ -96,7 +99,7 @@ export function parseNdjson(text: string, lenient = false): ParseResult {
   // seq 是唯一排序依据；外部日志可能乱序（并发写入），这里稳定排序兜底。
   events.sort((a, b) => a.seq - b.seq)
 
-  return { events, skipped, issues }
+  return { events, skipped, salvaged, issues }
 }
 
 export function loadNdjson(file: string, lenient = false): ParseResult {
@@ -231,6 +234,8 @@ export class NdjsonTail {
   #file: string
   #offset = 0
   #primed = false
+  #lines = 0
+  #nextSeq = 0
 
   constructor(file: string) {
     this.#file = file
@@ -253,7 +258,7 @@ export class NdjsonTail {
   }
 
   #read(): ParseResult {
-    const empty: ParseResult = { events: [], skipped: 0, issues: [] }
+    const empty: ParseResult = { events: [], skipped: 0, salvaged: 0, issues: [] }
     let size: number
     try {
       size = statSync(this.#file).size
@@ -282,6 +287,10 @@ export class NdjsonTail {
     if (nl < 0) return empty // 半行，等下一轮
     const text = chunk.subarray(0, nl + 1).toString('utf8')
     this.#offset += nl + 1
-    return parseNdjson(text, true)
+    const parsed = parseNdjson(text, true, this.#nextSeq)
+    for (const event of parsed.events) this.#nextSeq = Math.max(this.#nextSeq, event.seq + 1)
+    for (const issue of parsed.issues) issue.line += this.#lines
+    this.#lines += text.split('\n').length - 1
+    return parsed
   }
 }

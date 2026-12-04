@@ -143,7 +143,7 @@ export type ErrorData = { message?: string; fatal?: boolean }
 /** checkpoint  { name?, note? } —— 语义标记，不影响状态 */
 export type CheckpointData = { name?: string; note?: string }
 /** raw         { stream: 'stdout' | 'stderr' | 'line', line } */
-export type RawData = { stream?: string; line?: string }
+export type RawData = { stream?: string; line?: string; truncated?: boolean; originalLength?: number }
 
 /** kind → 展示元数据。UI 与终端共用，避免两处颜色不一致。 */
 export const KIND_META: Record<Kind, { label: string; color: string; glyph: string }> = {

@@ -63,6 +63,11 @@
       <button id="noticeAction" hidden data-tip="重新加载当前会话"></button>
     </div>
 
+    <details class="diagnostics" id="diagnostics" hidden>
+      <summary id="diagnosticsSummary"></summary>
+      <div class="diagnostics-body" id="diagnosticsBody"></div>
+    </details>
+
     <!-- 启动骨架：JS 未执行前就有结构，避免"白屏不知道是不是挂了" -->
     <main id="main" class="has-boot" aria-label="仪表盘主区" aria-busy="true">
       <div class="boot-skeleton" role="status" aria-live="polite">

@@ -71,5 +71,12 @@ export function parseJsonLine(line: string): Record<string, unknown> | undefined
 export function emitRaw(emit: Emit, line: string, stream = 'line'): void {
   const text = line.replace(/\r$/, '')
   if (text.trim() === '') return
-  emit({ kind: 'raw', data: { stream, line: text.length > 4000 ? text.slice(0, 4000) : text } })
+  emit({
+    kind: 'raw',
+    data: {
+      stream,
+      line: text.length > 4000 ? text.slice(0, 4000) : text,
+      ...(text.length > 4000 ? { truncated: true, originalLength: text.length } : {}),
+    },
+  })
 }

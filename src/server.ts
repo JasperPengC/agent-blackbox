@@ -24,6 +24,7 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { openSessionSource, type EventSource, TAIL_BYTES } from './session-source.ts'
+import type { Diagnostics } from './diagnostics.ts'
 import {
   attribution,
   buildIndex,
@@ -119,7 +120,7 @@ function runtimeOf(file: string): string {
 function metaOf(
   ix: Index,
   follow: boolean,
-  extra: { runtime?: string; partial?: boolean; loading?: boolean; cached?: boolean } = {},
+  extra: { runtime?: string; partial?: boolean; loading?: boolean; cached?: boolean; diagnostics?: Diagnostics } = {},
 ): Record<string, unknown> {
   const final = ix.events.length > 0 ? seek(ix, ix.duration) : undefined
   const agents = (final?.order ?? []).map((key) => {
@@ -168,6 +169,8 @@ function metaOf(
       .sort((a, b) => b.calls - a.calls),
     runtime: extra.runtime ?? '',
     partial: extra.partial === true,
+    coverage: extra.partial === true ? 'tail' : 'full',
+    diagnostics: extra.diagnostics,
     loading: extra.loading === true,
     cached: extra.cached === true,
     spanCount: ix.spans.length,
@@ -303,6 +306,7 @@ export function createRouter(opts: RouterOptions): Router {
           partial: source.partial,
           loading: false,
           cached: true,
+          diagnostics: source.diagnostics,
         }),
         title: displayTitle(sessionIdFromFile(file)) ?? null,
         native: true,
@@ -509,6 +513,7 @@ export function createRouter(opts: RouterOptions): Router {
               partial: source.partial,
               loading: source.loading,
               cached: source.cached === true,
+              diagnostics: source.diagnostics,
             })
             const eventTitle = typeof meta['title'] === 'string' ? meta['title'] : null
             const eventGoal = typeof meta['goal'] === 'string' ? meta['goal'] : null
@@ -537,6 +542,7 @@ export function createRouter(opts: RouterOptions): Router {
                     partial: source.partial,
                     loading: source.loading,
                     cached: source.cached === true,
+                    diagnostics: source.diagnostics,
                   })
                   const eventTitle = typeof meta['title'] === 'string' ? meta['title'] : null
                   const eventGoal = typeof meta['goal'] === 'string' ? meta['goal'] : null
@@ -566,6 +572,7 @@ export function createRouter(opts: RouterOptions): Router {
                 loading: true,
                 extended: false,
                 snapshot: true,
+                diagnostics: snap.meta['diagnostics'],
               })
               return
             }
@@ -577,6 +584,7 @@ export function createRouter(opts: RouterOptions): Router {
             follow: source.follow,
             loading: source.loading,
             extended: ix.extended,
+            diagnostics: source.diagnostics,
           })
           return
         }

@@ -826,6 +826,14 @@ tbody tr.is-cursor td { background: var(--accent-dim); box-shadow: inset 2px 0 0
   color: var(--text); background: none; border-color: transparent;
 }
 .switch-btn:active { color: var(--accent); }
+
+.diagnostics { flex-shrink: 0; padding: 6px 18px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: 11px; max-height: 24vh; overflow-y: auto; }
+.diagnostics summary { cursor: pointer; overflow-wrap: anywhere; }
+.diagnostics.has-issues summary { color: var(--warn); }
+.diagnostics-body { padding: 4px 0 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.diagnostics-body p { margin: 4px 0; }
+.diagnostics-body ol { margin: 4px 0; padding-left: 24px; }
+.raw-line em { color: var(--warn); font-style: normal; }
 .switcher { position: fixed; inset: 0; z-index: 42; background: var(--backdrop); }
 .switcher-box {
   position: absolute; top: 56px; left: 24px; width: min(560px, 92vw);

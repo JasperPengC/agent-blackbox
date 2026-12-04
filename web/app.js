@@ -486,6 +486,8 @@ async function switchSession(file) {
   dataGen++
   // 重置数据层（保留筛选/标签页等 UI 偏好）
   meta = null
+  renderDiagnostics()
+  $('#notice').hidden = true
   state = null
   attr = null
   spans = []
@@ -1222,7 +1224,7 @@ async function liveTick() {
   if (!meta?.follow) return
   try {
     const l = await api('api/live')
-    if (l.eventCount === (meta.eventCount ?? -1)) return
+    if (l.eventCount === (meta.eventCount ?? -1) && JSON.stringify(l.diagnostics) === JSON.stringify(meta.diagnostics)) return
     await refreshStatic()
     if (following) await seek(meta.duration)
     scheduleWindowEvents()
@@ -1252,6 +1254,7 @@ function projectFromFile(file) {
 }
 
 function renderChrome() {
+  renderDiagnostics()
   if (!meta) return
   renderWindowChip()
   const goal = (state?.run?.goal || '').trim()
@@ -1375,6 +1378,31 @@ function showPartial() {
     location.href = url.toString()
   }
   notice.hidden = false
+}
+
+function renderDiagnostics() {
+  const panel = $('#diagnostics')
+  if (!panel) return
+  if (!meta) {
+    panel.hidden = true
+    panel.open = false
+    $('#diagnosticsSummary').textContent = ''
+    $('#diagnosticsBody').textContent = ''
+    return
+  }
+  const d = meta.diagnostics
+  const labels = [`文件读取范围：${meta.coverage === 'tail' || meta.partial ? '尾部窗口' : '完整文件'}`]
+  const fields = [['skippedLines', '丢弃行'], ['salvagedLines', '降级保留'], ['rawEvents', 'raw 事件'], ['truncatedEvents', '原始内容截断']]
+  if (d) for (const [key, label] of fields) if (typeof d[key] === 'number' && d[key] > 0) labels.push(`${label} ${d[key]}`)
+  const unmeasured = d && (d.skippedLines === null || d.salvagedLines === null)
+  if (unmeasured) labels.push('行损失未计量')
+  $('#diagnosticsSummary').textContent = labels.join(' · ')
+  panel.classList.toggle('has-issues', !!d && (d.skippedLines > 0 || d.salvagedLines > 0 || d.truncatedEvents > 0))
+  const issues = (d?.issues || []).slice(0, 20)
+  $('#diagnosticsBody').innerHTML =
+    (unmeasured ? '<p>原生适配器未计量过滤或降级的行数；文件读取范围仅描述本次读取的文件字节范围。</p>' : '') +
+    (issues.length ? `<ol>${issues.map((issue) => `<li>第 ${esc(issue.line)} 行：${esc(issue.error)}</li>`).join('')}</ol>` : '<p>已观察事件没有解析问题明细。</p>')
+  panel.hidden = false
 }
 
 // ── KPI ───────────────────────────────────────────────────────────────────
@@ -1917,7 +1945,7 @@ function eventLine(e) {
     case 'run.end': return `<span>任务结束 · ${esc(d.status || '')}</span>`
     case 'session.start': return `<b>${esc(e.agent)}</b> <span>${esc(d.runtime || '')} ${esc(d.model || '')} 上线</span>`
     case 'session.end': return `<b>${esc(e.agent)}</b> <span>下线</span>`
-    case 'raw': return `<span class="raw-line">${esc(rawLineSummary(d))}</span>`
+    case 'raw': return `<span class="raw-line">${esc(rawLineSummary(d))}${d.truncated === true ? ` <em>已截断 · 原始 ${esc(d.originalLength)} 字符</em>` : ''}</span>`
     default: return `<span>${esc(rawLineSummary(d))}</span>`
   }
 }
