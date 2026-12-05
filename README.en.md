@@ -15,8 +15,7 @@ timeline. Everything runs on your machine — no network requests, no telemetry.
 
 <sub>Dark theme · 4× playback · synthetic session · [light recording](docs/playback-light.gif) · slow connection? [open the static screenshot](docs/light.png)</sub>
 
-The core version is **v0.2.0**; the installable package is available from the
-[GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). See the
+The core version is **v0.2.1**, published to npm as **`agent-blackbox-core`**. See the
 [v0.2.0 acceptance record](docs/releases/v0.2.0-acceptance.md) for behavior,
 reproduction commands and evidence. The DSH plugin releases from its own repository.
 
@@ -59,12 +58,19 @@ reproduction commands and evidence. The DSH plugin releases from its own reposit
 
 ## Quick start
 
-Requires Node.js ≥ 22.19. Install the standalone package from the GitHub Release:
+Requires Node.js ≥ 22.19. Install the core tool from npm:
 
 ```bash
-npm install -g https://github.com/JasperPengC/agent-blackbox/releases/download/v0.2.0/agent-blackbox-0.2.0.tgz
+npm install -g agent-blackbox-core
 blackbox demo --ui
 ```
+
+Or run `npx agent-blackbox-core demo --ui`. The unqualified npm name `agent-blackbox`
+belongs to a different project. Both expose `blackbox`; use the full npm package name
+when using both tools.
+
+Inside the DSH plugin, the dashboard, overview and comparison follow the host theme
+immediately without inheriting a standalone page's saved manual theme.
 
 Or run from source using Node's type stripping, without a manual build step:
 

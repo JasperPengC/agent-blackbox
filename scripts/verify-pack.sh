@@ -34,7 +34,7 @@ echo "▸ 冒烟"
 echo "▸ 启动一次本地服务并请求 API"
 # 注意：必须切到**安装目录**再跑，否则相对路径的 fixtures 找不到；
 # 并且每一步都要显式失败 —— `curl && echo` 在 set -e 下不会中断，会静默变绿。
-cd "$TMP/node_modules/agent-blackbox"
+cd "$TMP/node_modules/agent-blackbox-core"
 "$BIN" ui fixtures/mission-demo.ndjson --port 7911 >/tmp/verify-pack.log 2>&1 &
 SRV=$!
 trap 'kill $SRV 2>/dev/null || true; cleanup' EXIT

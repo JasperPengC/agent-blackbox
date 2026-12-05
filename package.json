@@ -1,10 +1,10 @@
 {
-  "name": "agent-blackbox",
-  "version": "0.2.0",
+  "name": "agent-blackbox-core",
+  "version": "0.2.1",
   "description": "Local-first flight recorder for AI coding agents: replay, inspect and compare sessions from DSH, Claude Code, Codex and ACP.",
   "type": "module",
   "bin": {
-    "blackbox": "./bin/blackbox.js"
+    "blackbox": "bin/blackbox.js"
   },
   "files": [
     "bin",

@@ -7,6 +7,19 @@
 
 [English](CHANGELOG.en.md) · 中文
 
+## [0.2.1] - 2026-12-05
+
+### 修复
+
+- DSH 插件识别宿主的 `color-scheme` / `data-ds-*` 主题标记，默认跟随宿主，
+  切换后立即更新界面和画布；透明背景不再被当作深色。
+- 嵌入页的临时主题和 URL 主题不改写独立页面偏好，已保存的手动主题不再锁定插件。
+
+### 发布
+
+- 核心首次以 `agent-blackbox-core` 发布到 npm，CLI 仍为 `blackbox`。
+  npm 上的 `agent-blackbox` 为其他维护者的独立项目。
+
 ## [0.2.0] - 2026-12-05
 
 安装包见 [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0)。验证命令、真实结果与合成截图见

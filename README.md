@@ -14,7 +14,7 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 
 <sub>暗色主题 · 4× 回放 · 合成会话 · [亮色录屏](docs/playback-light.gif) · 网速慢可以看[静态截图](docs/light.png)</sub>
 
-当前核心版本 **v0.2.0**，安装包见 [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0)。功能、复现命令与验收证据见
+当前核心版本 **v0.2.1**，npm 包名为 **`agent-blackbox-core`**。功能、复现命令与验收证据见
 [v0.2.0 验收记录](docs/releases/v0.2.0-acceptance.md)；DSH 插件在独立仓库发版。
 
 ## 功能
@@ -50,12 +50,17 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 
 ## 快速开始
 
-需要 Node.js ≥ 22.19。可安装 GitHub Release 中的独立安装包：
+需要 Node.js ≥ 22.19。通过 npm 安装核心工具：
 
 ```bash
-npm install -g https://github.com/JasperPengC/agent-blackbox/releases/download/v0.2.0/agent-blackbox-0.2.0.tgz
+npm install -g agent-blackbox-core
 blackbox demo --ui
 ```
+
+也可运行 `npx agent-blackbox-core demo --ui`。npm 上不带 `-core` 的 `agent-blackbox`
+属于另一个项目；两者均使用 `blackbox` 命令，同时使用时请通过完整 npm 包名运行。
+
+DSH 插件内的仪表盘、总览与对比默认即时跟随宿主明暗主题，不继承独立页面保存的手动主题。
 
 也可从源码运行；源码由 Node 类型擦除直接执行，无需手动构建：
 

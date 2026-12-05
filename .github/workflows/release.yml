@@ -39,7 +39,7 @@ jobs:
             Install:
 
             ```bash
-            npx agent-blackbox demo
+            npx agent-blackbox-core demo
             ```
       # 需要发布到 npm 时，在仓库 Secrets 里配置 NPM_TOKEN 并取消注释
       # - name: npm publish

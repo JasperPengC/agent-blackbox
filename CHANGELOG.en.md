@@ -7,6 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 [中文](CHANGELOG.md) · English
 
+## [0.2.1] - 2026-12-05
+
+### Fixed
+
+- DSH embeds recognize the host's `color-scheme` and `data-ds-*` markers, follow the
+  host by default and redraw immediately on changes. Transparent backgrounds no
+  longer imply a dark theme.
+- Temporary embed and URL themes do not overwrite standalone preferences; saved
+  manual themes no longer lock embedded pages to an outdated host theme.
+
+### Distribution
+
+- First npm release of the core as `agent-blackbox-core`, retaining the `blackbox` CLI.
+  The npm package `agent-blackbox` is an independent project maintained by someone else.
+
 ## [0.2.0] - 2026-12-05
 
 The installable package is available from the [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). Commands,
