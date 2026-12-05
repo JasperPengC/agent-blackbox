@@ -14,7 +14,7 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 
 <sub>暗色主题 · 4× 回放 · 合成会话 · [亮色录屏](docs/playback-light.gif) · 网速慢可以看[静态截图](docs/light.png)</sub>
 
-当前核心版本 **v0.2.0 为本地待发布版本**。功能、复现命令与验收证据见
+当前核心版本 **v0.2.0**，安装包见 [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0)。功能、复现命令与验收证据见
 [v0.2.0 验收记录](docs/releases/v0.2.0-acceptance.md)；DSH 插件在独立仓库发版。
 
 ## 功能
@@ -50,7 +50,14 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 
 ## 快速开始
 
-需要 Node.js ≥ 22.19，源码由 Node 类型擦除直接执行，无需构建。
+需要 Node.js ≥ 22.19。可安装 GitHub Release 中的独立安装包：
+
+```bash
+npm install -g https://github.com/JasperPengC/agent-blackbox/releases/download/v0.2.0/agent-blackbox-0.2.0.tgz
+blackbox demo --ui
+```
+
+也可从源码运行；源码由 Node 类型擦除直接执行，无需手动构建：
 
 ```bash
 git clone https://github.com/JasperPengC/agent-blackbox.git

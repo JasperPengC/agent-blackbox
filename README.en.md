@@ -15,7 +15,8 @@ timeline. Everything runs on your machine — no network requests, no telemetry.
 
 <sub>Dark theme · 4× playback · synthetic session · [light recording](docs/playback-light.gif) · slow connection? [open the static screenshot](docs/light.png)</sub>
 
-The core **v0.2.0 is a local release candidate awaiting publication**. See the
+The core version is **v0.2.0**; the installable package is available from the
+[GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). See the
 [v0.2.0 acceptance record](docs/releases/v0.2.0-acceptance.md) for behavior,
 reproduction commands and evidence. The DSH plugin releases from its own repository.
 
@@ -58,7 +59,14 @@ reproduction commands and evidence. The DSH plugin releases from its own reposit
 
 ## Quick start
 
-Requires Node.js ≥ 22.19. Sources run through Node's type stripping; no build step.
+Requires Node.js ≥ 22.19. Install the standalone package from the GitHub Release:
+
+```bash
+npm install -g https://github.com/JasperPengC/agent-blackbox/releases/download/v0.2.0/agent-blackbox-0.2.0.tgz
+blackbox demo --ui
+```
+
+Or run from source using Node's type stripping, without a manual build step:
 
 ```bash
 git clone https://github.com/JasperPengC/agent-blackbox.git

@@ -7,9 +7,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 [中文](CHANGELOG.md) · English
 
-## [0.2.0] - Local release candidate (2026-12-04)
+## [0.2.0] - 2026-12-05
 
-Awaiting publication; no remote push, tag or release has been made. Commands,
+The installable package is available from the [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). Commands,
 actual results and synthetic screenshots are in the [local acceptance record](docs/releases/v0.2.0-acceptance.md).
 The DSH plugin development copy remains `private: true` at `0.1.1`, independently
 of the core version.

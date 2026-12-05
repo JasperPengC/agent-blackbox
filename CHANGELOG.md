@@ -7,9 +7,9 @@
 
 [English](CHANGELOG.en.md) · 中文
 
-## [0.2.0] - 本地待发布（2026-12-04）
+## [0.2.0] - 2026-12-05
 
-尚未推送、打标签或远端发布。验证命令、真实结果与合成截图见
+安装包见 [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0)。验证命令、真实结果与合成截图见
 [本地验收记录](docs/releases/v0.2.0-acceptance.md)。本仓库的 DSH 插件开发副本保持
 `private: true`、版本 `0.1.1`，不随核心升版。
 
