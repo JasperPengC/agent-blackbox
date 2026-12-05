@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-05",
+  "environment": "Local Chrome, synthetic same-origin DSH host using actual color-scheme/data-ds-* markers, 1500x950 viewport",
+  "results": [
+    {
+      "page": "dashboard",
+      "theme": "dark",
+      "elapsedMs": 41,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "dashboard",
+      "theme": "light",
+      "elapsedMs": 32,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    },
+    {
+      "page": "dashboard",
+      "theme": "dark",
+      "elapsedMs": 34,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "dashboard",
+      "theme": "light",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    },
+    {
+      "page": "overview",
+      "theme": "dark",
+      "elapsedMs": 39,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "overview",
+      "theme": "light",
+      "elapsedMs": 31,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    },
+    {
+      "page": "overview",
+      "theme": "dark",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "overview",
+      "theme": "light",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    },
+    {
+      "page": "compare",
+      "theme": "dark",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "compare",
+      "theme": "light",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    },
+    {
+      "page": "compare",
+      "theme": "dark",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(8, 11, 18)",
+      "scheme": "dark"
+    },
+    {
+      "page": "compare",
+      "theme": "light",
+      "elapsedMs": 33,
+      "sentinel": 42,
+      "bg": "rgb(245, 247, 250)",
+      "scheme": "light"
+    }
+  ],
+  "errors": [],
+  "storedStandaloneTheme": "dark",
+  "explicitIframeTheme": "light",
+  "standaloneTheme": "dark"
+}
