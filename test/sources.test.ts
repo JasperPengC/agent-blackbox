@@ -11,7 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { decodeClaudeProject, discoverAll, TextTail, type Roots } from '../src/sources.ts'
+import { decodeClaudeProject, discoverAll, summarizeSession, TextTail, type Roots } from '../src/sources.ts'
+import { codexSessionAdapter } from '../src/adapters/codex-session.ts'
 import { estimateCost, findPrice, loadPricing, normalizeModel } from '../src/pricing.ts'
 
 function fakeTree(): { roots: Roots; cleanup: () => void } {
@@ -103,4 +104,32 @@ test('pricing: 币种折算与缓存价参与计算', () => {
   const cny = 2 + 8 + 0.04
   const expectedUsd = pricing.displayCurrency.toUpperCase() === 'USD' ? cny / (pricing.usdRates['CNY'] ?? 7.2) : cny
   assert.ok(Math.abs((r.cost ?? 0) - expectedUsd) < 1e-6, `成本计算错误：${r.cost} vs ${expectedUsd}`)
+})
+
+test('summarizeSession: 三态返回和未返回调用分别累计，孤立返回仍参与工具统计', () => {
+  const { roots, cleanup } = fakeTree()
+  try {
+    const session = discoverAll(roots).find((s) => s.runtime === 'codex')!
+    const rows = [
+      { type: 'function_call', name: 'shell', call_id: 'c1' },
+      { type: 'function_call_output', call_id: 'c1', output: 'Process exited with code 0\nFinal output:\nok' },
+      { type: 'function_call', name: 'shell', call_id: 'c2' },
+      { type: 'function_call_output', call_id: 'c2', output: 'Process exited with code 1\nFinal output:\nfailed' },
+      { type: 'function_call', name: 'shell', call_id: 'c3' },
+      { type: 'function_call_output', call_id: 'c3', output: 'a.ts' },
+      { type: 'function_call', name: 'shell', call_id: 'pending' },
+      { type: 'function_call_output', call_id: 'orphan', output: '' },
+    ]
+    writeFileSync(session.file, rows.map((payload, i) => JSON.stringify({ timestamp: `2026-12-04T00:00:0${i}Z`, type: 'response_item', payload })).join('\n') + '\n')
+    const summary = summarizeSession(session, codexSessionAdapter)!
+    assert.equal(summary.toolCalls, 4)
+    assert.equal(summary.toolSuccesses, 1)
+    assert.equal(summary.toolFails, 1)
+    assert.equal(summary.toolUnknowns, 2)
+    assert.equal(summary.toolPending, 1)
+    assert.deepEqual(summary.tools['shell'], { calls: 4, successes: 1, fails: 1, unknowns: 1, ms: 3000 })
+    assert.deepEqual(summary.tools['unknown'], { calls: 0, successes: 0, fails: 0, unknowns: 1, ms: 0 })
+  } finally {
+    cleanup()
+  }
 })

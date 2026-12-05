@@ -8,11 +8,12 @@
 import { Worker } from 'node:worker_threads'
 import type { Event } from './schema.ts'
 import type { SourceSession } from './sources.ts'
+import { validDiagnostics, type Diagnostics } from './diagnostics.ts'
 
 const WORKER_FILE = import.meta.url.endsWith('.js') ? './session-worker.js' : './session-worker.ts'
 const IDLE_MS = 15_000
 
-type Pending = { resolve: (v: { events: Event[]; cached: boolean }) => void; reject: (e: Error) => void }
+type Pending = { resolve: (v: { events: Event[]; diagnostics: Diagnostics; cached: boolean }) => void; reject: (e: Error) => void }
 let worker: Worker | null = null
 let seq = 0
 let idleTimer: ReturnType<typeof setTimeout> | null = null
@@ -25,11 +26,11 @@ function ensureWorker(): Worker {
   }
   if (worker) return worker
   const w = new Worker(new URL(WORKER_FILE, import.meta.url))
-  w.on('message', (msg: { id: number; ok: boolean; events?: Event[]; cached?: boolean; error?: string }) => {
+  w.on('message', (msg: { id: number; ok: boolean; events?: Event[]; diagnostics?: Diagnostics; cached?: boolean; error?: string }) => {
     const job = pending.get(msg.id)
     pending.delete(msg.id)
     if (!job) return
-    if (msg.ok && msg.events) job.resolve({ events: msg.events, cached: msg.cached === true })
+    if (msg.ok && msg.events && validDiagnostics(msg.diagnostics)) job.resolve({ events: msg.events, diagnostics: msg.diagnostics, cached: msg.cached === true })
     else job.reject(new Error(msg.error ?? '解码失败'))
     scheduleIdle()
   })
@@ -59,7 +60,7 @@ function scheduleIdle(): void {
 export function buildInWorker(
   session: SourceSession,
   full: boolean,
-): Promise<{ events: Event[]; cached: boolean }> {
+): Promise<{ events: Event[]; diagnostics: Diagnostics; cached: boolean }> {
   // 测试/受限环境可强制主线程解码（worker 在 node:test 里会拖住进程退出）
   if (process.env['BLACKBOX_NO_WORKER'] === '1') {
     return Promise.reject(new Error('worker disabled by BLACKBOX_NO_WORKER'))

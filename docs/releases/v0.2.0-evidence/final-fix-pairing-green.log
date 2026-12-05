@@ -1,0 +1,13 @@
+✔ 工具配对：冷读按 session/call 区分同名 agent 的成功、失败、未知与等待 (5.656936ms)
+✔ 工具配对：增量返回与后续复用 ID 保持跨度、报告及检查点前缀一致 (3.547177ms)
+✔ CLI 等待：同一 session 重复开放 ID 时按投影开放调用计数，不累计历史跨度 (1.142073ms)
+✔ 工具跨度：重复孤立返回不能覆盖已消费的调用跨度 (0.700727ms)
+✔ HTTP 工具配对：跨 session 同 call 的实时状态、跨度和 stats 使用同一归属 (35.857664ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 262.513118

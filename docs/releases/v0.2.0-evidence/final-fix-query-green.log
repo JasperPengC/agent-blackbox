@@ -1,0 +1,11 @@
+✔ 查询 seq：极大、倒退和稀疏源序号不消耗安全 ordinal，冷读与追加一致 (4.671294ms)
+✔ 查询 seq：丢弃行、空行和未完成半行不占 ordinal，降级无源序号仍保留 null (1.231593ms)
+✔ HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合法追加不丢失 (42.438129ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 239.960105

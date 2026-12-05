@@ -1,0 +1,88 @@
+✖ 查询 seq：极大、倒退和稀疏源序号不消耗安全 ordinal，冷读与追加一致 (4.838309ms)
+✖ 查询 seq：丢弃行、空行和未完成半行不占 ordinal，降级无源序号仍保留 null (1.747647ms)
+✖ HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合法追加不丢失 (30.868515ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 240.113394
+
+✖ failing tests:
+
+test at test/query-sequence.test.ts:15:1
+✖ 查询 seq：极大、倒退和稀疏源序号不消耗安全 ordinal，冷读与追加一致 (4.838309ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   9007199254740991
+  -   0
+    ]
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/query-sequence.test.ts:25:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 9007199254740991 ],
+    expected: [ 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/query-sequence.test.ts:42:1
+✖ 查询 seq：丢弃行、空行和未完成半行不占 ordinal，降级无源序号仍保留 null (1.747647ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+        0,
+        null
+      ],
+      [
+  -     1,
+        9007199254740991,
+  +     undefined
+      ]
+    ]
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/query-sequence.test.ts:54:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 0, null ], [ 9007199254740991, undefined ] ],
+    expected: [ [ 0, null ], [ 1, 9007199254740991 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/query-sequence.test.ts:60:1
+✖ HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合法追加不丢失 (30.868515ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 9007199254740991
+  - 0
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/query-sequence.test.ts:75:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 9007199254740991,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

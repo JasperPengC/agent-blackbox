@@ -15,6 +15,7 @@
  */
 
 import { asNum, asStr, type Draft } from '../schema.ts'
+import { codexToolResultOk } from './tool-result.ts'
 import {
   emitRaw,
   parseJsonLine,
@@ -193,9 +194,12 @@ export const codexSessionAdapter: Adapter = {
           }
           case 'function_call_output':
           case 'custom_tool_call_output': {
+            const raw = payload['output']
+            const output = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? JSON.stringify(raw) : contentText(raw)
+            const ok = codexToolResultOk(payload, output)
             const draft: Draft = {
               kind: 'tool.result',
-              data: { ok: true, output: contentText(payload['output']) },
+              data: { ...(ok === undefined ? {} : { ok }), output },
             }
             const callId = asStr(payload['call_id'])
             if (callId) draft.call = callId

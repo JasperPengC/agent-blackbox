@@ -54,7 +54,9 @@ export type AgentState = {
   tokens: TokenTally
   costUsd: number
   calls: number
+  successes: number
   fails: number
+  unknowns: number
   files: number
   /** 被谁挡住（session id） */
   blockedBy?: string
@@ -92,7 +94,11 @@ export type Stats = {
   events: number
   sessions: number
   toolCalls: number
+  toolSuccesses: number
   toolFails: number
+  toolUnknowns: number
+  /** 当前事件前缀中已观察到调用、尚未观察到配对返回的工具数。 */
+  toolPending: number
   edges: number
   errors: number
   files: number
@@ -113,6 +119,8 @@ export type RunState = {
   order: string[]
   edges: EdgeState[]
   stats: Stats
+  /** 以 session/call 组合为键，跟随检查点保存开放调用，避免展示分页影响统计。 */
+  pendingCalls: Record<string, true>
   files: Record<string, { edits: number; added: number; removed: number }>
   /** 最近 N 条事件，UI 时间轴上的"正在发生"用它，避免前端自己算 */
   recent: Event[]
@@ -133,7 +141,10 @@ export function initialState(runId = 'run'): RunState {
       events: 0,
       sessions: 0,
       toolCalls: 0,
+      toolSuccesses: 0,
       toolFails: 0,
+      toolUnknowns: 0,
+      toolPending: 0,
       edges: 0,
       errors: 0,
       files: 0,
@@ -141,6 +152,7 @@ export function initialState(runId = 'run'): RunState {
       costUsd: 0,
       blockedMs: 0,
     },
+    pendingCalls: {},
     files: {},
     recent: [],
   }
@@ -186,7 +198,9 @@ function ensureAgent(s: RunState, e: Event): AgentState {
     tokens: { in: 0, out: 0, cached: 0 },
     costUsd: 0,
     calls: 0,
+    successes: 0,
     fails: 0,
+    unknowns: 0,
     files: 0,
     blockedMs: 0,
     done: false,
@@ -238,6 +252,11 @@ function addEdge(s: RunState, e: Event): void {
     count: 1,
   })
   s.stats.edges++
+}
+
+/** call ID 只在一个 session 内唯一，投影与聚合共用同一配对键。 */
+function toolCallKey(session: string, call: string): string {
+  return JSON.stringify([session, call])
 }
 
 /**
@@ -335,6 +354,13 @@ export function reduce(s: RunState, e: Event): void {
       if (!agent) break
       agent.calls++
       s.stats.toolCalls++
+      if (e.call) {
+        const key = toolCallKey(e.session, e.call)
+        if (!s.pendingCalls[key]) {
+          s.pendingCalls[key] = true
+          s.stats.toolPending++
+        }
+      }
       agent.tool = asStr(d['tool'], 'tool')
       agent.call = e.call ?? asStr(d['call'])
       transition(agent, 'tool', e.t)
@@ -342,10 +368,22 @@ export function reduce(s: RunState, e: Event): void {
     }
     case 'tool.result': {
       if (!agent) break
-      const ok = asBool(d['ok'], true)
-      if (!ok) {
+      if (e.call) {
+        const key = toolCallKey(e.session, e.call)
+        if (s.pendingCalls[key]) {
+          delete s.pendingCalls[key]
+          s.stats.toolPending--
+        }
+      }
+      if (d['ok'] === true) {
+        agent.successes++
+        s.stats.toolSuccesses++
+      } else if (d['ok'] === false) {
         agent.fails++
         s.stats.toolFails++
+      } else {
+        agent.unknowns++
+        s.stats.toolUnknowns++
       }
       agent.tool = undefined
       agent.call = undefined
@@ -436,17 +474,18 @@ export function fold(events: Event[], runId?: string): RunState {
 
 export type Checkpoint = { t: number; seq: number; state: RunState }
 
-export type ToolAgg = { calls: number; fails: number; ms: number }
+export type ToolAgg = { calls: number; successes: number; fails: number; unknowns: number; ms: number }
 
 /** 工具调用的时间跨度（瀑布图用）。end 为 null 表示"还在跑"。 */
 export type SpanRec = {
   call: string
   tool: string
+  session: string
   agent: string
   summary: string
   start: number
   end: number | null
-  ok: boolean
+  ok?: boolean
 }
 
 export type UsagePoint = { t: number; in: number; out: number; cached: number }
@@ -498,49 +537,49 @@ export function feedAgg(agg: Agg, e: Event): void {
 
   if (e.kind === 'tool.call') {
     const tool = asStr(e.data['tool'], 'tool')
-    const rec = agg.tools[tool] ?? { calls: 0, fails: 0, ms: 0 }
+    const rec = agg.tools[tool] ?? { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
     rec.calls++
     agg.tools[tool] = rec
     if (e.call) {
-      agg.open.set(e.call, { tool, at: e.t })
-      agg.spanIndex.set(e.call, agg.spans.length)
+      const key = toolCallKey(e.session, e.call)
+      agg.open.set(key, { tool, at: e.t })
+      agg.spanIndex.set(key, agg.spans.length)
       agg.spans.push({
         call: e.call,
         tool,
+        session: e.session,
         agent: e.agent,
         summary: asStr(e.data['summary'], tool),
         start: e.t,
         end: null,
-        ok: true,
       })
     }
     return
   }
 
   if (e.kind === 'tool.result') {
-    const callId = e.call
-    const open = callId ? agg.open.get(callId) : undefined
-    const failed = !asBool(e.data['ok'], true)
+    const key = e.call ? toolCallKey(e.session, e.call) : undefined
+    const open = key ? agg.open.get(key) : undefined
+    const ok = typeof e.data['ok'] === 'boolean' ? e.data['ok'] : undefined
+    const tool = open?.tool ?? asStr(e.data['tool'], 'unknown')
+    const rec = agg.tools[tool] ?? { calls: 0, successes: 0, fails: 0, unknowns: 0, ms: 0 }
+    if (ok === true) rec.successes++
+    else if (ok === false) rec.fails++
+    else rec.unknowns++
     if (open) {
-      const rec = agg.tools[open.tool] ?? { calls: 0, fails: 0, ms: 0 }
-      if (failed) rec.fails++
       rec.ms += Math.max(0, asNum(e.data['ms'], e.t - open.at))
-      agg.tools[open.tool] = rec
-      agg.open.delete(callId!)
-    } else {
-      const tool = asStr(e.data['tool'], 'unknown')
-      const rec = agg.tools[tool] ?? { calls: 0, fails: 0, ms: 0 }
-      if (failed) rec.fails++
-      agg.tools[tool] = rec
+      agg.open.delete(key!)
     }
-    if (callId) {
-      const idx = agg.spanIndex.get(callId)
+    agg.tools[tool] = rec
+    if (key) {
+      const idx = agg.spanIndex.get(key)
       if (idx !== undefined) {
         const span = agg.spans[idx]
         if (span) {
           span.end = e.t
-          span.ok = !failed
+          span.ok = ok
         }
+        agg.spanIndex.delete(key)
       }
     }
     return
@@ -581,6 +620,8 @@ export type Index = {
   file?: string
   run: string
   events: Event[]
+  /** 按当前 API seq 排序的明确失败事件，导航不扫描完整 payload。 */
+  failures: Event[]
   every: number
   checkpoints: Checkpoint[]
   duration: number
@@ -631,9 +672,11 @@ export function buildIndex(events: Event[], opts: BuildOptions = {}): Index {
   const checkpoints: Checkpoint[] = []
   const agg = createAgg()
   const wall: { start?: string; end?: string } = {}
+  const failures: Event[] = []
   let n = 0
 
   for (const e of normalized) {
+    if (isFailure(e)) failures.push(e)
     reduce(state, e)
     feedAgg(agg, e)
     n++
@@ -660,6 +703,7 @@ export function buildIndex(events: Event[], opts: BuildOptions = {}): Index {
     file: opts.file,
     run,
     events: normalized,
+    failures,
     every,
     checkpoints,
     duration,
@@ -697,6 +741,7 @@ export function extendIndex(ix: Index, incoming: Event[]): Index {
     reduce(state, e)
     feedAgg(ix.agg, e)
     ix.events.push(e)
+    if (isFailure(e)) ix.failures.push(e)
 
     if (e.kind === 'run.start') {
       const w = asStr(e.data['wall'])
@@ -734,6 +779,24 @@ function lowerBound(n: number, pred: (i: number) => boolean): number {
     else lo = mid + 1
   }
   return lo
+}
+
+function isFailure(e: Event): boolean {
+  return e.kind === 'error' || (e.kind === 'tool.result' && e.data['ok'] === false)
+}
+
+export type FailureDirection = 'first' | 'next' | 'previous'
+export type FailureResult = { count: number; index: number | null; event: Event | null }
+
+/** 按 seq 严格向前/向后查找，首尾返回空而不循环。index 从 0 开始。 */
+export function navigateFailure(ix: Index, direction: FailureDirection, seq = -1): FailureResult {
+  const failures = ix.failures
+  const count = failures.length
+  const index = direction === 'first' ? 0 : direction === 'next'
+    ? lowerBound(count, (i) => failures[i]!.seq > seq)
+    : lowerBound(count, (i) => failures[i]!.seq >= seq) - 1
+  const event = failures[index] ?? null
+  return { count, index: event ? index : null, event }
 }
 
 function firstEventAfterSeq(ix: Index, seq: number): number {

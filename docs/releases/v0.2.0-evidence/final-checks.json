@@ -1,0 +1,92 @@
+[
+  {
+    "name": "tests",
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+    "command": "npm test",
+    "exitCode": 0,
+    "elapsedMs": 12498,
+    "tail": [
+      "✔ 浏览器瀑布: 无新调用时跨越返回边界更新 false 结果 (1.974169ms)",
+      "✔ 浏览器瀑布: 无新调用时跨越返回边界更新 undefined 结果 (1.689416ms)",
+      "✔ 浏览器瀑布: onlyFail 在返回后显示失败，倒带后隐藏失败 (2.038564ms)",
+      "✔ 浏览器 KPI: 超过 2500 跨度时等待数仍来自完整前缀，倒带后也准确 (25.677601ms)",
+      "ℹ tests 168",
+      "ℹ suites 0",
+      "ℹ pass 168",
+      "ℹ fail 0",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 12264.588379"
+    ]
+  },
+  {
+    "name": "typecheck",
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+    "command": "npm run typecheck",
+    "exitCode": 0,
+    "elapsedMs": 1658,
+    "tail": [
+      "> agent-blackbox@0.2.0 typecheck",
+      "> tsc --noEmit"
+    ]
+  },
+  {
+    "name": "build",
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+    "command": "npm run build",
+    "exitCode": 0,
+    "elapsedMs": 1424,
+    "tail": [
+      "> agent-blackbox@0.2.0 build",
+      "> tsc -p tsconfig.build.json"
+    ]
+  },
+  {
+    "name": "pack",
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+    "command": "bash scripts/verify-pack.sh",
+    "exitCode": 0,
+    "elapsedMs": 4265,
+    "tail": [
+      "    逻辑时长     39.5s",
+      "  终端回放 ok",
+      "  adapters ok",
+      "▸ 启动一次本地服务并请求 API",
+      "  /api/health ok",
+      "  /api/meta ok",
+      "  /api/failures ok",
+      "  web 资源 ok",
+      "  静态资源路径 ok",
+      "  failure-navigation.js ok",
+      "",
+      "✓ 发布包冒烟通过（安装 / CLI / 本地服务 / 静态资源 全部可用）"
+    ]
+  },
+  {
+    "name": "plugin-pack",
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+    "command": "npm run plugin:pack",
+    "exitCode": 0,
+    "elapsedMs": 1698,
+    "tail": [
+      "> node scripts/build-plugin-package.mjs",
+      "",
+      "▸ building core (tsc)",
+      "",
+      "> agent-blackbox@0.2.0 build",
+      "> tsc -p tsconfig.build.json",
+      "",
+      "▸ copying core",
+      "▸ copying renderer",
+      "▸ copying fixture and license",
+      "  payload: 581 KB",
+      "  plugin package ready"
+    ]
+  }
+]

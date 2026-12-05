@@ -7,16 +7,53 @@
 
 [English](CHANGELOG.en.md) · 中文
 
-## [Unreleased]
+## [0.2.0] - 2026-12-05
 
-### Fixed
+安装包见 [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0)。验证命令、真实结果与合成截图见
+[本地验收记录](docs/releases/v0.2.0-acceptance.md)。本仓库的 DSH 插件开发副本保持
+`private: true`、版本 `0.1.1`，不随核心升版。
 
-- Event list stayed empty after opening or switching a session until a tab was
-  clicked: the virtual list kept a stale `data-total` from the previous session
-  while the empty state had replaced its inner container.
-- Switching sessions reset "follow latest" to off; it now follows the newest
-  position again by default.
-- Focus-mode playback near the end of a session showed `跳过 Infinity:NaN:NaN`.
+### 新增
+
+- 工具返回明确成功 / 失败 / 未知三态，以及尚未返回调用的等待计数；CLI、回放 KPI、
+  工具瀑布和总览使用相同语义。成功率只计算明确成功与失败的返回。
+- `/api/meta` 增加 `coverage: full | tail` 和解析 `diagnostics`：丢弃行、降级保留为 raw
+  的行、raw 事件、原始内容截断，最多展示前 20 条文件行号与问题。实时追加累计诊断，
+  worker、磁盘缓存与首屏快照传递相同信息；切换会话清空旧诊断。
+- 底栏与详情抽屉增加可用键盘访问的首次 / 上一个 / 下一个失败导航，按 `seq` 定位
+  `error` 与明确 `ok:false` 的工具返回，同时间戳逐一定位，暂停播放并打开详情，首尾不循环。
+- `GET /api/failures?direction=first|next|previous` 返回 `{ count, index, event }`；前后导航
+  要求安全非负整数 `seq`，非法参数返回 400，无目标返回 `index: null, event: null`。
+  接受 `file` / `full=1` 参数，避免客户端下载全部事件 payload。
+
+### 修复
+
+- Codex 使用明确的结构化错误、退出码与标准执行结果头识别结果；缺少或错类型的
+  `ok` 为未知，普通输出中的 `error` 不构成失败。保持输出文本，明确错误优先。
+- 任一对比会话缺价时，缺价侧、成本差额与百分比显示未知，API `deltas.cost` 为 `null`；
+  已定价的真实零成本保持有效。统计语义变更使旧缓存失效。
+- NDJSON 增量解析延后未完成的半行，重复读取不重复计数；查询 `seq` 按文件接纳顺序
+  从 0 连续分配安全整数，极大、倒退或稀疏的源序号不会消耗查询空间或丢失后续事件。
+  重编号时可选 `sourceSeq` 保留源序号，无有效源序号的降级行使用 `sourceSeq: null`。
+- 工具统计与跨度按 `session` / `call` 配对，跨会话复用 ID 不再串错成功、失败或未知结果。
+  跨度保留 `session`，重复返回不改写已结束跨度；报告等待与投影开放调用一致，旧缓存失效。
+- 暂停且不跟随后，实时变化仍重新投影当前时刻，保留播放头、播放状态与已选失败详情；
+  原生重建继续清除旧失败游标及详情。
+- 打开或切换会话后事件列表等待切换标签才出现的问题；切换会话重新默认跟随最新。
+- 焦点播放接近会话末尾出现 `跳过 Infinity:NaN:NaN` 的问题。
+- 修复失败详情关闭后的焦点恢复：异步导航前保留真实入口，抽屉连续导航保持外部入口。
+- 调深亮色选中事件时间与跟随按钮文字，详情 JSON 使用主题文本色；对比度审计覆盖
+  诊断、详情与可用失败按钮，并正确覆盖 URL 中已有的主题参数。
+  安装包冒烟增加失败导航模块与 API 检查。
+
+### 兼容性与限制
+
+- 事件 envelope 保持 schema v1，实际为 17 种事件，新增字段为兼容扩展。
+- 原生适配器未计量丢弃 / 降级行，两个计数为 `null`；“完整文件 / 尾部窗口”仅说明
+  文件字节读取范围，不表示所有上游信息都已保留。截断 raw 内容有明确标记。
+- 原生会话超过 24 MB 默认读尾部 8 MB，可通过“加载全部”或 `full=1` 请求完整文件。
+  文件变化后重新解码所选读取范围并重建索引，刷新会关闭旧详情；原地重写若摘要
+  不变，需手动刷新页面。其余已有 runtime 与插件限制继续适用。
 
 ## [0.1.0] - 2026-10-25
 
@@ -24,7 +61,7 @@
 
 ### 新增
 
-- 事件溯源式会话模型：16 种事件、带检查点的索引，seek 耗时与会话事件总数无关。
+- 事件溯源式会话模型：17 种事件、带检查点的索引，seek 耗时与会话事件总数无关。
 - 适配器：DeepSeek Harness（`.zstd`）、Claude Code、Codex、ACP 与录制 NDJSON；
   从各 runtime 的标准本地目录自动发现会话。
 - 回放仪表盘：时间轴缩放/框选、0.25×–8× 播放、焦点跟随（跳过空闲并追踪当前工具/

@@ -23,6 +23,29 @@ function run(adapter: typeof claudeCodeAdapter, lines: string[]): Draft[] {
 
 const json = (o: unknown): string => JSON.stringify(o)
 
+const outcomes = [
+  { name: '非零退出码不算成功', output: 'Process exited with code 1\nFinal output:\nfailed', want: false },
+  { name: '标准执行头中的零退出码为成功', output: 'Chunk ID: abc\nWall time: 0.2 seconds\nProcess exited with code 0\nFinal output:\nok', want: true },
+  { name: '没有明确结果的文本为未知', output: 'a.ts', want: undefined },
+  { name: '正文中的退出码不构成结果', output: '文档示例：\nProcess exited with code 1\nFinal output:\nerror', want: undefined },
+  { name: 'Final output 正文中的退出码不能覆盖成功', output: 'Process exited with code 0\nFinal output:\nProcess exited with code 1\nerror', want: true },
+  { name: '结构化错误优先于零退出码', output: { output: 'ok', exit_code: 0, is_error: true }, want: false },
+  { name: '结构化退出码可识别', output: { output: 'failed', metadata: { exit_code: 2 } }, want: false },
+  { name: 'JSON 编码执行结果可识别', output: '{"output":"ok","metadata":{"exit_code":0}}', want: true },
+  { name: '布尔成功标识可识别', output: 'ok', extra: { success: true }, want: true },
+  { name: '错类型成功标识为未知', output: 'ok', extra: { success: 'true' }, want: undefined },
+  { name: '结构化失败优先于矛盾成功标识', output: 'ok', extra: { success: true, is_error: true }, want: false },
+]
+
+for (const c of outcomes) {
+  test(`codex: ${c.name}`, () => {
+    const drafts = run(codexSessionAdapter, [json({ timestamp: '2026-12-04T00:00:00Z', type: 'response_item', payload: { type: 'function_call_output', call_id: 'c', output: c.output, ...c.extra } })])
+    const result = drafts.find((d) => d.kind === 'tool.result')!
+    assert.equal(result.data?.['ok'], c.want)
+    assert.equal(result.data?.['output'], typeof c.output === 'string' ? c.output : JSON.stringify(c.output))
+  })
+}
+
 test('claude-code: 同一 message.id 的多行只计一次 token、只发一条发言', () => {
   const base = { sessionId: 'sess-1', uuid: 'u1', timestamp: '2026-10-22T15:00:00.000Z', cwd: '/repo' }
   const mid = 'msg_1'

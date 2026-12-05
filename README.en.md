@@ -15,6 +15,11 @@ timeline. Everything runs on your machine — no network requests, no telemetry.
 
 <sub>Dark theme · 4× playback · synthetic session · [light recording](docs/playback-light.gif) · slow connection? [open the static screenshot](docs/light.png)</sub>
 
+The core version is **v0.2.0**; the installable package is available from the
+[GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). See the
+[v0.2.0 acceptance record](docs/releases/v0.2.0-acceptance.md) for behavior,
+reproduction commands and evidence. The DSH plugin releases from its own repository.
+
 ## Features
 
 **Replay**
@@ -24,6 +29,10 @@ timeline. Everything runs on your machine — no network requests, no telemetry.
   full payload)
 - Events and tools are revealed as playback advances instead of filling the whole
   window at once
+- Separate counts for successful, failed and unknown tool results, plus calls awaiting
+  results; first/previous/next failure navigation opens the matching event details
+- Parse diagnostics distinguish discarded lines, salvaged raw events and truncation,
+  with an explicit full-file or tail-window reading scope
 
 **Analysis**
 - Session overview: events, duration, tool success rate, tokens, cost ranking
@@ -50,7 +59,14 @@ timeline. Everything runs on your machine — no network requests, no telemetry.
 
 ## Quick start
 
-Requires Node.js ≥ 22.19. Sources run through Node's type stripping; no build step.
+Requires Node.js ≥ 22.19. Install the standalone package from the GitHub Release:
+
+```bash
+npm install -g https://github.com/JasperPengC/agent-blackbox/releases/download/v0.2.0/agent-blackbox-0.2.0.tgz
+blackbox demo --ui
+```
+
+Or run from source using Node's type stripping, without a manual build step:
 
 ```bash
 git clone https://github.com/JasperPengC/agent-blackbox.git
@@ -63,7 +79,53 @@ node src/cli.ts sessions     # list discovered sessions
 node src/cli.ts ui <file>    # open a session
 node src/cli.ts live         # follow the newest session
 node src/cli.ts overview     # terminal cost ranking
+node src/cli.ts stats fixtures/reliability-demo.ndjson # result states and parse issues
 ```
+
+## v0.2.0: trustworthy statistics and failure inspection
+
+- Only `tool.result.data.ok: true` / `false` means explicit success / failure; a
+  missing or mistyped value is unknown. Codex uses structured errors, exit codes or
+  standard execution-result headers; the word `error` in ordinary output is not
+  failure evidence. Calls without a result are counted as awaiting results.
+  Success rate is successes / (successes + failures), excluding unknown and pending results.
+  Calls and results pair by `session` / `call`; different sessions may reuse call IDs.
+  Tool spans include `session`, and CLI/API pending counts use projected open calls.
+- Cost depends on local pricing. An unpriced side of a comparison displays “未知”
+  (unknown); if either side lacks pricing, no cost delta or percentage is computed
+  (`deltas.cost` is `null` in the API). A priced, genuinely zero cost remains comparable.
+- `/api/meta` exposes `coverage: full | tail`, describing only the file bytes read,
+  and `diagnostics`: `skippedLines`, `salvagedLines`, `rawEvents`, `truncatedEvents`
+  and up to 20 `issues` with file-relative line numbers. NDJSON append diagnostics
+  accumulate; incomplete lines are deferred until a newline and repeated reads do
+  not double-count. Native adapters leave discarded/salvaged counts as `null` and
+  display “行损失未计量” (line loss unmeasured). Reading a full file does not guarantee
+  all upstream information survived. Truncated raw content is marked, warnings allow
+  valid events to replay, and switching sessions clears old diagnostics.
+- The transport bar and details drawer offer first/previous/next failure buttons,
+  ordered by `seq`, for `error` events and explicit `ok:false` tool results only.
+  Unknown results are excluded. Failures sharing a timestamp can be visited individually;
+  navigation pauses playback and opens details, does not wrap at boundaries, and supports
+  Tab/Enter with unavailable buttons disabled.
+  While paused with following disabled, live appends still update statistics at the
+  current time and retain selected failure details; native rebuilds clear old cursors.
+- `GET /api/failures?direction=first` returns `{ count, index, event }` with a zero-based
+  `index`. `direction=next&seq=4` and `direction=previous&seq=5` search strictly after/before
+  that sequence. No target returns `index: null, event: null`. Invalid directions,
+  unsafe or non-integer/negative sequences, and next/previous without `seq` return 400.
+  The endpoint accepts the same `file` / `full=1` parameters as `/api/meta`; clients
+  do not need to download every event payload.
+- The event envelope remains schema v1 with **17 event kinds**. NDJSON query `seq`
+  values are consecutive safe integers starting at 0, assigned in file admission order.
+  Cold reads and live appends agree; source sequence values and gaps do not affect them.
+  Blank, discarded and incomplete lines do not consume a sequence. When query `seq`
+  differs from the source, optional `sourceSeq` preserves the source sequence; a salvaged
+  line without a valid source sequence uses `null`. Source files remain read-only.
+
+![Result states, parse diagnostics and failure navigation (dark)](docs/reliability-dark.png)
+
+[Light](docs/reliability-light.png) · [Narrow dark](docs/reliability-narrow.png) · [Narrow light](docs/reliability-narrow-light.png) ·
+[Failure details](docs/reliability-failure.png) · [Unknown cost comparison](docs/reliability-compare.png)
 
 ## DSH plugin
 
@@ -85,14 +147,16 @@ The plugin is developed and released from
 
 - **Event sourcing**: state at any time is a fold over the prefix of events;
   checkpoints make seeking independent of the event count
-- **Adapters**: DSH / Claude Code / Codex / ACP / NDJSON → one event model (16 kinds)
-- **Indexing**: decode once, checkpoint at intervals, cache on disk; HTTP API plus
-  a plain-JS renderer
+- **Adapters**: DSH / Claude Code / Codex / ACP / NDJSON → one event model (17 kinds)
+- **Indexing**: checkpoint at intervals and cache on disk; NDJSON appends incrementally,
+  native session changes trigger decoding and index rebuilding; HTTP API plus a plain-JS renderer
 
 ## Performance
 
-Intel Mac (Core i7-10700 @ 2.90 GHz, macOS 14.8.9), Node 24.18, Chrome 155, measured
-against synthetic fixtures and a 47 MB session. Expect faster numbers on Apple silicon.
+The table retains v0.1.0 samples from an Intel Mac (Core i7-10700 @ 2.90 GHz,
+macOS 14.8.9), Node 24.18 and Chrome 155, using synthetic fixtures and a 47 MB session.
+See the [acceptance record](docs/releases/v0.2.0-acceptance.md) for v0.2.0 baseline and
+final samples from the same machine; a single sample does not imply general improvement.
 
 | Metric | Value |
 | --- | --- |
@@ -117,8 +181,12 @@ against synthetic fixtures and a 47 MB session. Expect faster numbers on Apple s
 ## Limitations
 
 - OpenCode and Pi session formats are not supported yet
-- Sessions larger than 24 MB load an 8 MB tail window; subagent catalog entries
-  outside that window are not merged
+- Native sessions larger than 24 MB default to an 8 MB tail window; use “加载全部”
+  (load all) or `full=1` for the full file. Subagent catalog entries outside the tail
+  window are not merged; byte-reading scope is distinct from upstream information retention
+- Native session changes decode the selected file range and rebuild its index,
+  closing stale event details. An in-place rewrite that leaves event count, duration,
+  failure count and diagnostics unchanged needs a manual page refresh
 - Claude Code sidechain events are not aggregated into separate agent lanes
 - The plugin is tested with DSH; other editors can use the standalone server
 

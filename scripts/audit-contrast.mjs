@@ -66,6 +66,15 @@ const PROBES = {
     ['.tabs button', '标签页', 'text'],
     ['.tabs button.on', '当前标签页', 'text'],
     ['.pill-btn', '按钮', 'text'],
+    ['#diagnosticsSummary', '解析诊断摘要', 'text'],
+    ['#diagnosticsBody li', '解析问题明细', 'text'],
+    ['#drawerBody', '事件详情 JSON', 'text'],
+    ['#btnFailureFirst:not(:disabled)', '首次失败按钮', 'text'],
+    ['#btnFailurePrevious:not(:disabled)', '上一个失败按钮', 'text'],
+    ['#btnFailureNext:not(:disabled)', '下一个失败按钮', 'text'],
+    ['#drawerFailureFirst:not(:disabled)', '详情首次失败按钮', 'text'],
+    ['#drawerFailurePrevious:not(:disabled)', '详情上一个失败按钮', 'text'],
+    ['#drawerFailureNext:not(:disabled)', '详情下一个失败按钮', 'text'],
     ['.foot-meta', '页脚信息', 'text'],
     ['.timecode b', '时钟', 'text'],
     ['.empty', '空态文案', 'text'],
@@ -179,9 +188,10 @@ async function main() {
 
   const results = []
   for (const theme of ['dark', 'light']) {
-    const sep = url.includes('?') ? '&' : '?'
-    const target_url = `${url}${sep}theme=${theme}&onboard=off`
-    await send('Page.navigate', { url: target_url })
+    const targetUrl = new URL(url)
+    targetUrl.searchParams.set('theme', theme)
+    targetUrl.searchParams.set('onboard', 'off')
+    await send('Page.navigate', { url: targetUrl.href })
     await sleep2(2600)
     const expr = `(${probeFn.toString()})(${JSON.stringify(PROBES[page])})`
     const res = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })

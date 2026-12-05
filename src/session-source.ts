@@ -20,6 +20,7 @@ import type { Draft, Event } from './schema.ts'
 import { createReader, discoverAll, type SourceSession } from './sources.ts'
 import { readEvents, writeEvents } from './event-cache.ts'
 import { readSessionHead, type SessionHead } from './session-head.ts'
+import { countRawEvents, createDiagnostics, type Diagnostics } from './diagnostics.ts'
 
 /** 大会话默认只加载尾部：首次打开从 4 秒降到亚秒，且不阻塞别人 */
 export const FULL_LOAD_LIMIT = 24 * 1024 * 1024
@@ -34,6 +35,7 @@ export type EventSource = {
   partial: boolean
   /** 索引还在后台构建（前端应显示骨架并轮询） */
   loading: boolean
+  diagnostics: Diagnostics
   /** 本次构建是否命中磁盘缓存（排障 / 性能验证用） */
   cached?: boolean
   /** 等索引构建完成（服务端长轮询用；NDJSON 源立刻完成） */
@@ -48,21 +50,42 @@ function ndjsonSource(file: string, follow: boolean): EventSource {
   const tail = new NdjsonTail(file)
   let ix = buildIndex([], { file })
   let primed = false
+  const diagnostics = createDiagnostics()
+  const admit = (events: Event[]): Event[] => {
+    const base = ix.events.length
+    return events.map((event, i) => {
+      const seq = base + i
+      if (seq === event.seq) return event
+      // 查询序号只取决于物理接纳顺序；极大或倒退的源 seq 不消耗游标空间。
+      return { ...event, seq, sourceSeq: event.sourceSeq === undefined ? event.seq : event.sourceSeq }
+    })
+  }
+  const merge = (parsed: ReturnType<NdjsonTail['poll']>, accepted: Event[]): void => {
+    diagnostics.skippedLines! += parsed.skipped
+    diagnostics.salvagedLines! += parsed.salvaged
+    diagnostics.issues.push(...parsed.issues.slice(0, Math.max(0, 20 - diagnostics.issues.length)))
+    countRawEvents(diagnostics, accepted)
+  }
   return {
     file,
     follow,
     native: false,
     partial: false,
     loading: false,
+    diagnostics,
     reload(): Index {
       if (!primed) {
-        ix = buildIndex(tail.prime().events, { file })
+        const parsed = tail.prime()
+        ix = buildIndex(admit(parsed.events), { file })
+        merge(parsed, ix.events)
         primed = true
         return ix
       }
       if (!follow) return ix
       const res = tail.poll()
-      if (res.events.length > 0) ix = extendIndex(ix, res.events)
+      const before = ix.events.length
+      if (res.events.length > 0) ix = extendIndex(ix, admit(res.events))
+      merge(res, ix.events.slice(before))
       return ix
     },
   }
@@ -78,6 +101,12 @@ function ndjsonSource(file: string, follow: boolean): EventSource {
  *   · worker 不可用时退回主线程同步跑（慢，但能用）
  */
 export function decodeSessionEvents(session: SourceSession, full = false, depth = 0): Event[] {
+  return decodeSessionWithDiagnostics(session, full, depth).events
+}
+
+export type DecodedSession = { events: Event[]; diagnostics: Diagnostics }
+
+export function decodeSessionWithDiagnostics(session: SourceSession, full = false, depth = 0): DecodedSession {
   const adapter = getAdapter(session.adapter)
   if (!adapter) throw new Error(`找不到适配器：${session.adapter}`)
 
@@ -119,8 +148,10 @@ export function decodeSessionEvents(session: SourceSession, full = false, depth 
   if (!full) instance.onEnd?.('done')
   // DSH 的子 agent 是**独立会话目录**（<project>/<childId>/session.v4.jsonl.zstd），
   // 父会话里只有 subagent/catalog 事件。这里把它们合并成多 agent 执行流。
-  if (depth === 0 && session.runtime === 'dsh') return mergeSubagentSessions(session, events)
-  return events
+  const merged = depth === 0 && session.runtime === 'dsh' ? mergeSubagentSessions(session, events) : events
+  const diagnostics = createDiagnostics(false)
+  countRawEvents(diagnostics, merged)
+  return { events: merged, diagnostics }
 }
 
 /** 子会话保留的事件类型（丢弃子会话自己的 run/session 生命周期，避免污染父状态） */
@@ -233,13 +264,13 @@ function mergeSubagentSessions(parent: SourceSession, events: Event[]): Event[] 
 export function getSessionEvents(
   session: SourceSession,
   full = false,
-): { events: Event[]; cached: boolean } {
+): DecodedSession & { cached: boolean } {
   const opts = { full, tailBytes: TAIL_BYTES }
   const hit = readEvents(session, opts)
-  if (hit) return { events: hit.events, cached: true }
-  const events = decodeSessionEvents(session, full)
-  writeEvents(session, opts, events)
-  return { events, cached: false }
+  if (hit) return { events: hit.events, diagnostics: hit.diagnostics, cached: true }
+  const decoded = decodeSessionWithDiagnostics(session, full)
+  writeEvents(session, opts, decoded.events, decoded.diagnostics)
+  return { ...decoded, cached: false }
 }
 
 /**
@@ -261,14 +292,16 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
   })
 
   let cachedHit = false
+  let diagnostics = createDiagnostics(false)
   // 跟随模式的"文件是否增长"判断：没变就完全不做解码（live 轮询很频繁）
   let lastSize = -1
   let lastMtime = -1
   // 大会话只读尾部：goal/createdAt 在文件头，单独补一次（256KB pread，很便宜）
   const head = partial ? readSessionHead(session) : undefined
-  const finish = (events: Event[]): void => {
+  const finish = (decoded: DecodedSession): void => {
     try {
-      ix = buildIndex(events, { file: session.file, run: session.sessionId })
+      ix = buildIndex(decoded.events, { file: session.file, run: session.sessionId })
+      diagnostics = decoded.diagnostics
       ready = true
       resolveReady?.()
     } catch (err) {
@@ -285,13 +318,15 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
     void (async () => {
       try {
         const { buildInWorker } = await import('./session-worker-client.ts')
-        const { events, cached } = await buildInWorker(session, full)
-        cachedHit = cached
-        finish(events)
+        const decoded = await buildInWorker(session, full)
+        cachedHit = decoded.cached
+        finish(decoded)
       } catch {
         // worker 不可用：退回主线程（至少能用）
         try {
-          finish(getSessionEvents(session, full).events)
+          const decoded = getSessionEvents(session, full)
+          cachedHit = decoded.cached
+          finish(decoded)
         } catch (err) {
           failed = err instanceof Error ? err.message : String(err)
           building = false
@@ -306,6 +341,9 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
     follow,
     native: true,
     partial,
+    get diagnostics(): Diagnostics {
+      return diagnostics
+    },
     get loading(): boolean {
       return !ready
     },
@@ -338,13 +376,11 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
           lastSize = size
           lastMtime = mtime
           // 绕过磁盘缓存直接解码：文件每次增长都会产生新缓存键，实时会话会把缓存目录写爆
-          const next = decodeSessionEvents(session, full)
-          if (partial) {
-            // 大会话是"尾部窗口"，窗口滑动后前序事件会变化，只能重建索引
-            if (next.length !== ix.events.length) ix = buildIndex(next, { file: session.file, run: session.sessionId })
-          } else if (next.length > ix.events.length) {
-            ix = extendIndex(ix, next.slice(ix.events.length))
-          }
+          const decoded = decodeSessionWithDiagnostics(session, full)
+          diagnostics = decoded.diagnostics
+          // 适配器会补 session.end 或聚合消息，新增字节不保证旧事件仍是前缀。
+          // 用同一次解码结果重建，保证可见 raw 与诊断计数一致。
+          ix = buildIndex(decoded.events, { file: session.file, run: session.sessionId })
         }
         return ix
       }

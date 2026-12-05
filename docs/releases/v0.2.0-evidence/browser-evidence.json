@@ -1,0 +1,194 @@
+{
+  "evidence": [
+    {
+      "scenario": "parse diagnostics",
+      "diagnostics": {
+        "skippedLines": 1,
+        "salvagedLines": 1,
+        "rawEvents": 2,
+        "truncatedEvents": 1,
+        "issues": [
+          {
+            "line": 6,
+            "error": "invalid JSON"
+          },
+          {
+            "line": 20,
+            "error": "unknown kind: future.event (降级为 raw)"
+          }
+        ]
+      },
+      "coverage": "full"
+    },
+    {
+      "scenario": "same timestamp navigation, keyboard, boundaries, XSS escaping",
+      "first": 4,
+      "second": 5,
+      "last": 14,
+      "t": 1000,
+      "focusRestored": "btnFailureFirst"
+    },
+    {
+      "scenario": "parse diagnostics",
+      "diagnostics": {
+        "skippedLines": 1,
+        "salvagedLines": 1,
+        "rawEvents": 2,
+        "truncatedEvents": 1,
+        "issues": [
+          {
+            "line": 6,
+            "error": "invalid JSON"
+          },
+          {
+            "line": 20,
+            "error": "unknown kind: future.event (降级为 raw)"
+          }
+        ]
+      },
+      "coverage": "full"
+    },
+    {
+      "scenario": "dark/light and narrow viewport",
+      "narrow": [
+        390,
+        844
+      ],
+      "narrowThemes": [
+        "dark",
+        "light"
+      ]
+    },
+    {
+      "scenario": "unpriced cost comparison",
+      "row": "估算成本\t未知\t$0.100\t未知",
+      "url": "http://127.0.0.1:7927/compare?left=fixtures%2Fmulti-runtime%2Fcodex%2F2026%2F10%2F20%2Frollout-2026-10-20T08-00-00-01a15aaa-1111-7be1-b6e6-a61c22954f01.jsonl&right=fixtures%2Fmulti-runtime%2Fdsh%2F--Users-demo-Documents-payments--%2Fsession-8f2c41aa-1b3e-4a52-9e11-0a7c2b31d001%2Fsession.v4.jsonl.zstd"
+    },
+    {
+      "scenario": "session switch clears diagnostics and ignores delayed old failure response",
+      "native": true,
+      "unknowns": 26,
+      "failureCount": 0,
+      "drawer": null
+    },
+    {
+      "scenario": "live failure, bad-line-only refresh, half-line, normal event after missing seq, repeated reload",
+      "eventCount": 22,
+      "diagnostics": {
+        "skippedLines": 2,
+        "salvagedLines": 2,
+        "rawEvents": 3,
+        "truncatedEvents": 1,
+        "issues": [
+          {
+            "line": 6,
+            "error": "invalid JSON"
+          },
+          {
+            "line": 20,
+            "error": "unknown kind: future.event (降级为 raw)"
+          },
+          {
+            "line": 21,
+            "error": "invalid JSON"
+          },
+          {
+            "line": 23,
+            "error": "seq must be a non-negative integer (降级为 raw)"
+          }
+        ]
+      },
+      "newFailure": 19,
+      "normalSeq": 21,
+      "sourceSeq": 20
+    },
+    {
+      "scenario": "unknown result does not create failures",
+      "unknowns": 1,
+      "failureCount": 0
+    },
+    {
+      "scenario": "paused same-time append refreshes KPI and preserves exact failure cursor; future append keeps playback time",
+      "selected": {
+        "t": 1000,
+        "playing": false,
+        "following": false,
+        "cursor": 4,
+        "drawer": 4
+      },
+      "final": {
+        "t": 1000,
+        "events": 7,
+        "cursor": 6,
+        "drawer": 6
+      },
+      "apiEvents": 7
+    },
+    {
+      "scenario": "two sessions reuse call ID without outcome or span collision",
+      "stats": {
+        "events": 4,
+        "sessions": 2,
+        "toolCalls": 2,
+        "toolSuccesses": 1,
+        "toolFails": 1,
+        "toolUnknowns": 0,
+        "toolPending": 0,
+        "edges": 0,
+        "errors": 0,
+        "files": 0,
+        "tokens": {
+          "in": 0,
+          "out": 0,
+          "cached": 0
+        },
+        "costUsd": 0,
+        "blockedMs": 0
+      },
+      "spans": [
+        {
+          "call": "c",
+          "tool": "parent_tool",
+          "session": "parent",
+          "agent": "parent",
+          "summary": "parent_tool",
+          "start": 0,
+          "end": 1000,
+          "ok": false
+        },
+        {
+          "call": "c",
+          "tool": "child_tool",
+          "session": "child",
+          "agent": "child",
+          "summary": "child_tool",
+          "start": 0,
+          "end": 1000,
+          "ok": true
+        }
+      ],
+      "reportPending": 0
+    },
+    {
+      "scenario": "MAX_SAFE_INTEGER source seq, valid failure navigation, surviving append and identical cold read",
+      "first": 1,
+      "next": 2,
+      "apiSeqs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "sourceSeqs": [
+        9007199254740991,
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "errors": [],
+  "runtime": "v24.18.0",
+  "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf",
+  "screenshotsReviewed": 6
+}

@@ -25,7 +25,10 @@ export type OverviewRow = {
   mtime: number
   events: number
   toolCalls: number
+  toolSuccesses: number
   toolFails: number
+  toolUnknowns: number
+  toolPending: number
   tokens: { in: number; out: number; cached: number }
   durationMs: number
   models: string[]
@@ -56,7 +59,7 @@ export type CacheEntry = Omit<OverviewRow, 'runtime' | 'sessionId' | 'project' |
 }
 
 /** 缓存格式版本：字段一变就让旧缓存失效，避免读到"半新半旧"的数据 */
-const CACHE_VERSION = 5
+const CACHE_VERSION = 6 // 三态工具结果统计
 
 export type Cache = Record<string, CacheEntry>
 type CacheFile = { version: number; entries: Cache }
@@ -93,7 +96,10 @@ function entryOf(summary: SessionSummary): CacheEntry {
     mtime: summary.session.mtime,
     events: summary.events,
     toolCalls: summary.toolCalls,
+    toolSuccesses: summary.toolSuccesses,
     toolFails: summary.toolFails,
+    toolUnknowns: summary.toolUnknowns,
+    toolPending: summary.toolPending,
     tokens: summary.tokens,
     durationMs: summary.durationMs,
     models: summary.models,
@@ -211,7 +217,10 @@ function rowOf(session: SourceSession, entry: EntryWithModels, pricing: Pricing)
     mtime: session.mtime,
     events: entry.events,
     toolCalls: entry.toolCalls,
+    toolSuccesses: entry.toolSuccesses,
     toolFails: entry.toolFails,
+    toolUnknowns: entry.toolUnknowns,
+    toolPending: entry.toolPending,
     tokens: entry.tokens,
     durationMs: entry.durationMs,
     models: entry.models,

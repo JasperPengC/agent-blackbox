@@ -20,9 +20,10 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Event } from './schema.ts'
 import type { SourceSession } from './sources.ts'
+import { countRawEvents, createDiagnostics, validDiagnostics, type Diagnostics } from './diagnostics.ts'
 
 /** 缓存格式版本：事件 schema 或解码逻辑变化时 +1，旧缓存自然失效 */
-const CACHE_VERSION = 3 // v3: DSH 会话合并子 agent 事件
+const CACHE_VERSION = 6 // v6: 会话调用配对与查询序号语义，联动首屏缓存失效
 const MAX_ENTRIES = 80
 const MAX_TOTAL_BYTES = 300 * 1024 * 1024
 /** 文件多久没变才值得缓存 */
@@ -54,13 +55,14 @@ export function cacheKey(session: SourceSession, opts: CacheOptions, namespace =
   return h.digest('hex')
 }
 
-type Payload = { v: number; events: Event[] }
+type Payload = { v: number; events: Event[]; diagnostics: Diagnostics }
 
 /** 轻量结构校验：坏缓存不抛错，直接当 miss */
 function looksValid(parsed: unknown): parsed is Payload {
   if (typeof parsed !== 'object' || parsed === null) return false
   const p = parsed as Payload
   if (p.v !== CACHE_VERSION) return false
+  if (!validDiagnostics(p.diagnostics)) return false
   if (!Array.isArray(p.events) || p.events.length === 0) return false
   const first = p.events[0] as Partial<Event> | undefined
   return (
@@ -72,7 +74,7 @@ function looksValid(parsed: unknown): parsed is Payload {
   )
 }
 
-export type CacheHit = { events: Event[]; bytes: number }
+export type CacheHit = { events: Event[]; diagnostics: Diagnostics; bytes: number }
 
 export function readEvents(session: SourceSession, opts: CacheOptions): CacheHit | undefined {
   const file = join(cacheRoot(), `${cacheKey(session, opts)}.json.gz`)
@@ -92,7 +94,7 @@ export function readEvents(session: SourceSession, opts: CacheOptions): CacheHit
     } catch {
       /* 忽略 */
     }
-    return { events: parsed.events, bytes: raw.byteLength }
+    return { events: parsed.events, diagnostics: parsed.diagnostics, bytes: raw.byteLength }
   } catch {
     rmIfExists(file)
     return undefined
@@ -107,7 +109,7 @@ function rmIfExists(file: string): void {
   }
 }
 
-export function writeEvents(session: SourceSession, opts: CacheOptions, events: Event[]): boolean {
+export function writeEvents(session: SourceSession, opts: CacheOptions, events: Event[], diagnostics?: Diagnostics): boolean {
   // 活会话不写：下一秒就失效
   if (Date.now() - session.mtime < QUIET_MS) return false
   if (events.length === 0) return false
@@ -116,7 +118,9 @@ export function writeEvents(session: SourceSession, opts: CacheOptions, events: 
     mkdirSync(dir, { recursive: true })
     const file = join(dir, `${cacheKey(session, opts)}.json.gz`)
     const tmp = `${file}.tmp-${process.pid}`
-    const payload: Payload = { v: CACHE_VERSION, events }
+    const observed = diagnostics ?? createDiagnostics(false)
+    if (diagnostics === undefined) countRawEvents(observed, events)
+    const payload: Payload = { v: CACHE_VERSION, events, diagnostics: observed }
     writeFileSync(tmp, gzipSync(JSON.stringify(payload), { level: 3 }))
     renameSync(tmp, file) // 原子落地：避免读到写了一半的缓存
     prune()

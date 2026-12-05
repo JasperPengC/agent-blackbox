@@ -1,0 +1,13 @@
+
+事件数        100,000
+NDJSON 体积   19.8 MB
+逻辑时长      628.5 min
+检查点        250 个（每 400 事件）
+
+buildIndex    159.02ms
+堆内存增量    14.4 MB
+
+seek 中位     114µs
+seek p95      194µs
+seek max      1.07ms
+seek 无检查点 34.44ms  ← 对照（从 0 折叠一次）

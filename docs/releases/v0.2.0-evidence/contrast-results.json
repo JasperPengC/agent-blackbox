@@ -1,0 +1,71 @@
+[
+  {
+    "page": "dashboard",
+    "command": [
+      "node",
+      "scripts/audit-contrast.mjs",
+      "http://127.0.0.1:7927/",
+      "--page=dashboard",
+      "--strict"
+    ],
+    "exitCode": 0,
+    "tail": [
+      "✓ 事件详情 JSON         9.90 /  4.5  rgb(51,65,85) on rgb(248,250,252)",
+      "✓ 标题               16.63 /  4.5  rgb(15,23,42) on rgb(245,247,250)",
+      "✓ KPI 数值           17.85 /    3  rgb(15,23,42) on rgb(255,255,255)",
+      "✓ agent 名          17.85 /  4.5  rgb(15,23,42) on rgb(255,255,255)",
+      "✓ 标签页              17.85 /  4.5  rgb(15,23,42) on rgb(255,255,255)",
+      "✓ 当前标签页            17.85 /  4.5  rgb(15,23,42) on rgb(255,255,255)",
+      "",
+      "合计 60 项，失败 0 项"
+    ],
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf"
+  },
+  {
+    "page": "overview",
+    "command": [
+      "node",
+      "scripts/audit-contrast.mjs",
+      "http://127.0.0.1:7927/overview",
+      "--page=overview",
+      "--strict"
+    ],
+    "exitCode": 0,
+    "tail": [
+      "✓ 筛选按钮             14.48 /  4.5  rgb(15,23,42) on rgb(226,232,240)",
+      "✓ 当前筛选             14.48 /  4.5  rgb(15,23,42) on rgb(226,232,240)",
+      "✓ 标题               16.63 /  4.5  rgb(15,23,42) on rgb(245,247,250)",
+      "✓ 页面标题             16.63 /    3  rgb(15,23,42) on rgb(245,247,250)",
+      "✓ 统计卡数值            17.85 /    3  rgb(15,23,42) on rgb(255,255,255)",
+      "✓ 表格正文             17.85 /  4.5  rgb(15,23,42) on rgb(255,255,255)",
+      "",
+      "合计 22 项，失败 0 项"
+    ],
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf"
+  },
+  {
+    "page": "compare",
+    "command": [
+      "node",
+      "scripts/audit-contrast.mjs",
+      "http://127.0.0.1:7927/compare?left=fixtures%2Fmulti-runtime%2Fcodex%2F2026%2F10%2F20%2Frollout-2026-10-20T08-00-00-01a15aaa-1111-7be1-b6e6-a61c22954f01.jsonl&right=fixtures%2Fmulti-runtime%2Fdsh%2F--Users-demo-Documents-payments--%2Fsession-8f2c41aa-1b3e-4a52-9e11-0a7c2b31d001%2Fsession.v4.jsonl.zstd",
+      "--page=compare",
+      "--strict"
+    ],
+    "exitCode": 0,
+    "tail": [
+      "✓ 图例                5.67 /  4.5  rgb(89,104,126) on rgb(255,255,255)",
+      "✓ 指标值               7.58 /  4.5  rgb(71,85,105) on rgb(255,255,255)",
+      "✓ 指标名               7.58 /  4.5  rgb(71,85,105) on rgb(255,255,255)",
+      "✓ 工具名              10.35 /  4.5  rgb(51,65,85) on rgb(255,255,255)",
+      "✓ 标题               16.63 /  4.5  rgb(15,23,42) on rgb(245,247,250)",
+      "✓ 会话标题             17.85 /  4.5  rgb(15,23,42) on rgb(255,255,255)",
+      "",
+      "合计 20 项，失败 0 项"
+    ],
+    "runtime": "v24.18.0",
+    "revision": "2ee6754e21f07faada34fff8a62e9c3ea97595bf"
+  }
+]

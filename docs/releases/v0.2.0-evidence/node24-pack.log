@@ -1,0 +1,18 @@
+▸ 打包（prepare 会自动 build）
+  agent-blackbox-0.2.0.tgz   13M
+▸ 装进空项目
+▸ 冒烟
+  version  0.2.0
+    事件         110 条 · 15 类
+    逻辑时长     39.5s
+  终端回放 ok
+  adapters ok
+▸ 启动一次本地服务并请求 API
+  /api/health ok
+  /api/meta ok
+  /api/failures ok
+  web 资源 ok
+  静态资源路径 ok
+  failure-navigation.js ok
+
+✓ 发布包冒烟通过（安装 / CLI / 本地服务 / 静态资源 全部可用）

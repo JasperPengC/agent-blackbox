@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 
 const SNAP_DIR = mkdtempSync(join(tmpdir(), 'bb-snap-'))
 process.env['BLACKBOX_SNAPSHOT_CACHE'] = SNAP_DIR
@@ -109,4 +110,13 @@ test('clearSnapshots 清空', () => {
   assert.equal(snapshotStats().entries, 2)
   assert.equal(clearSnapshots(), 2)
   assert.equal(snapshotStats().entries, 0)
+})
+
+test('旧 v2 快照没有完整前缀等待统计，应当拒绝复用', () => {
+  clearSnapshots()
+  const session = makeSession()
+  writeSnapshot(session, { full: false, tailBytes: TAIL }, makeSnapshot(100))
+  const file = join(SNAP_DIR, readdirSync(SNAP_DIR)[0]!)
+  writeFileSync(file, gzipSync(JSON.stringify({ ...makeSnapshot(100), v: 2 })))
+  assert.equal(readSnapshot(session, { full: false, tailBytes: TAIL }), undefined)
 })

@@ -1,0 +1,14 @@
+
+> agent-blackbox@0.2.0 plugin:pack
+> node scripts/build-plugin-package.mjs
+
+▸ building core (tsc)
+
+> agent-blackbox@0.2.0 build
+> tsc -p tsconfig.build.json
+
+▸ copying core
+▸ copying renderer
+▸ copying fixture and license
+  payload: 581 KB
+  plugin package ready

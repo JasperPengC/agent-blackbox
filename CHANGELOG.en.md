@@ -7,13 +7,79 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 [中文](CHANGELOG.md) · English
 
+## [0.2.0] - 2026-12-05
+
+The installable package is available from the [GitHub Release](https://github.com/JasperPengC/agent-blackbox/releases/tag/v0.2.0). Commands,
+actual results and synthetic screenshots are in the [local acceptance record](docs/releases/v0.2.0-acceptance.md).
+The DSH plugin development copy remains `private: true` at `0.1.1`, independently
+of the core version.
+
+### Added
+
+- Explicit successful, failed and unknown tool results, with separate counts for
+  calls awaiting a result. CLI, replay KPIs, waterfall and overview share these
+  semantics. Success rate includes only explicitly successful and failed results.
+- `/api/meta` exposes `coverage: full | tail` and parse `diagnostics`: discarded
+  lines, lines salvaged as raw, raw events, truncated content, and up to 20 issues
+  with file-relative line numbers. Appends accumulate diagnostics; workers, disk
+  caches and first-paint snapshots preserve them. Session switches clear old diagnostics.
+- Keyboard-accessible first/previous/next failure buttons in the transport bar and
+  details drawer, ordered by `seq` for `error` events and explicit `ok:false` tool
+  results. Navigation visits shared timestamps individually, pauses playback,
+  opens details and does not wrap at boundaries.
+- `GET /api/failures?direction=first|next|previous` returns `{ count, index, event }`.
+  Next/previous require a safe non-negative integer `seq`; invalid parameters return
+  400 and no target returns `index: null, event: null`. Supports `file` / `full=1`,
+  avoiding a download of every event payload.
+
+### Fixed
+
+- Codex results use structured errors, exit codes and standard execution-result
+  headers. Missing or mistyped `ok` is unknown; ordinary output containing `error`
+  is not failure evidence. Output text is retained and explicit errors take precedence.
+- If either comparison lacks pricing, its cost and the cost delta/percentage show
+  unknown, with API `deltas.cost: null`; priced zero costs remain valid. Old caches
+  are invalidated for the revised statistics semantics.
+- Incomplete NDJSON lines are deferred and repeated reads do not double-count.
+  Query `seq` values are consecutive safe integers starting at 0 in file admission order;
+  extreme, regressing or sparse source sequences cannot consume query space or drop later events.
+  Optional `sourceSeq` retains a renumbered source sequence; salvaged lines without a valid
+  source sequence use `sourceSeq: null`.
+- Tool statistics and spans pair by `session` / `call`, so reused IDs across sessions
+  retain the correct successful, failed and unknown results. Spans include `session`, repeated
+  results cannot overwrite closed spans, and report pending counts use projected open calls.
+  Old caches are invalidated.
+- Live changes reproject the current time while paused with following disabled, retaining
+  the playhead, playback state and selected failure details. Native rebuilds continue to
+  clear old failure cursors and details.
+- Event lists remained empty after opening/switching sessions until a tab was clicked;
+  session switches now also default to following the latest position again.
+- Focus-mode playback near the session end displayed `跳过 Infinity:NaN:NaN`.
+- Closing failure details restores the actual trigger captured before asynchronous
+  navigation; successive drawer navigation preserves the original external entry.
+- Darkened light-theme event-time and active-follow text; detail JSON uses theme text
+  colors. Contrast audits cover diagnostics, details and enabled failure buttons,
+  and replace existing theme URL parameters.
+  Installation smoke tests check the failure-navigation module and API.
+
+### Compatibility and limitations
+
+- The envelope remains schema v1 with 17 event kinds; new fields are compatible extensions.
+- Native adapters leave discarded/salvaged line counts as `null` because they are
+  unmeasured. Full-file/tail scope describes file bytes read, not completeness of
+  upstream information. Truncated raw content is marked explicitly.
+- Native sessions larger than 24 MB default to an 8 MB tail; “加载全部” (load all)
+  or `full=1` requests the full file. Changes decode the selected range and rebuild
+  the index, closing old details. In-place rewrites with unchanged summaries require
+  a manual page refresh. Existing runtime and plugin limitations still apply.
+
 ## [0.1.0] - 2026-10-25
 
 First public release.
 
 ### Added
 
-- Event-sourced session model with 16 event kinds, checkpointed indexing and
+- Event-sourced session model with 17 event kinds, checkpointed indexing and
   seek that is independent of session size.
 - Adapters for DeepSeek Harness (`.zstd`), Claude Code, Codex, ACP and recorded
   NDJSON; adapters are discovered from their standard local directories.

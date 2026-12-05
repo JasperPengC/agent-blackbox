@@ -1,0 +1,14 @@
+✔ 实时投影：following=false、playing=false 时同时间追加更新当前状态并保留播放头 (48.6472ms)
+✔ 实时投影：following=false、playing=true 时同时间追加更新当前状态并保留播放头 (19.688288ms)
+✔ 实时投影：暂停追加保留已选失败 seq、详情和导航位置 (19.812817ms)
+✔ 实时投影：刷新前的异步 seek 响应不能覆盖追加后的当前投影 (16.927428ms)
+✔ 实时投影：同时间原生重建更新当前投影，并清除旧失败序号和详情 (25.870799ms)
+✔ 实时投影：following=true 时仍推进到新增日志末尾 (13.443827ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 332.037497

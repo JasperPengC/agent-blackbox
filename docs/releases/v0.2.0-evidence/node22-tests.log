@@ -1,0 +1,1022 @@
+
+> agent-blackbox@0.2.0 test
+> node --test test/*.test.ts
+
+TAP version 13
+# Subtest: claude: init / assistant / tool_result / result 全链路
+ok 1 - claude: init / assistant / tool_result / result 全链路
+  ---
+  duration_ms: 2.366386
+  type: 'test'
+  ...
+# Subtest: claude: 失败的工具结果 is_error=true
+ok 2 - claude: 失败的工具结果 is_error=true
+  ---
+  duration_ms: 0.327577
+  type: 'test'
+  ...
+# Subtest: acp: session/update 的文本、工具与完成状态
+ok 3 - acp: session/update 的文本、工具与完成状态
+  ---
+  duration_ms: 1.57213
+  type: 'test'
+  ...
+# Subtest: 未知行必须落成 raw，不能丢
+ok 4 - 未知行必须落成 raw，不能丢
+  ---
+  duration_ms: 18.758183
+  type: 'test'
+  ...
+# Subtest: 自动识别：claude 与 acp 不会互相误判
+ok 5 - 自动识别：claude 与 acp 不会互相误判
+  ---
+  duration_ms: 13.152403
+  type: 'test'
+  ...
+# Subtest: 注册表：id 唯一，且能按 id 取回
+ok 6 - 注册表：id 唯一，且能按 id 取回
+  ---
+  duration_ms: 0.302228
+  type: 'test'
+  ...
+# Subtest: computeCompare: Δ 方向与百分比口径正确
+ok 7 - computeCompare: Δ 方向与百分比口径正确
+  ---
+  duration_ms: 89.825614
+  type: 'test'
+  ...
+# Subtest: computeCompare: 工具分布是并集，按两侧总次数排序
+ok 8 - computeCompare: 工具分布是并集，按两侧总次数排序
+  ---
+  duration_ms: 6.238067
+  type: 'test'
+  ...
+# Subtest: computeCompare: 同一模型会被识别为共有，成本可算
+ok 9 - computeCompare: 同一模型会被识别为共有，成本可算
+  ---
+  duration_ms: 27.9647
+  type: 'test'
+  ...
+# Subtest: computeCompare: 未定价模型标记为 missing，且不参与成本合计
+ok 10 - computeCompare: 未定价模型标记为 missing，且不参与成本合计
+  ---
+  duration_ms: 24.816267
+  type: 'test'
+  ...
+# Subtest: computeCompare: 已定价的真实零成本仍可比较
+ok 11 - computeCompare: 已定价的真实零成本仍可比较
+  ---
+  duration_ms: 16.098528
+  type: 'test'
+  ...
+# Subtest: computeCompare: 第二次调用命中缓存，结果完全一致
+ok 12 - computeCompare: 第二次调用命中缓存，结果完全一致
+  ---
+  duration_ms: 3.550366
+  type: 'test'
+  ...
+# Subtest: computeCompare: 会话不存在时报清晰错误
+ok 13 - computeCompare: 会话不存在时报清晰错误
+  ---
+  duration_ms: 1.919986
+  type: 'test'
+  ...
+# Subtest: NDJSON source：无 seq 降级后保留下一条正常序列，诊断与可查看事件一致
+ok 14 - NDJSON source：无 seq 降级后保留下一条正常序列，诊断与可查看事件一致
+  ---
+  duration_ms: 31.326538
+  type: 'test'
+  ...
+# Subtest: HTTP：无 seq 降级后保留下一条正常序列，正常事件与 raw 均可查看
+ok 15 - HTTP：无 seq 降级后保留下一条正常序列，正常事件与 raw 均可查看
+  ---
+  duration_ms: 208.239998
+  type: 'test'
+  ...
+# Subtest: NDJSON source：较小 seq 的未知类型实际保留，诊断与可查看事件一致
+ok 16 - NDJSON source：较小 seq 的未知类型实际保留，诊断与可查看事件一致
+  ---
+  duration_ms: 4.819318
+  type: 'test'
+  ...
+# Subtest: HTTP：较小 seq 的未知类型实际保留，正常事件与 raw 均可查看
+ok 17 - HTTP：较小 seq 的未知类型实际保留，正常事件与 raw 均可查看
+  ---
+  duration_ms: 82.4563
+  type: 'test'
+  ...
+# Subtest: NDJSON 诊断累计全文件行号，重复 reload 与未完成半行不重复计量
+ok 18 - NDJSON 诊断累计全文件行号，重复 reload 与未完成半行不重复计量
+  ---
+  duration_ms: 3.43548
+  type: 'test'
+  ...
+# Subtest: raw 截断明确记录原长度，只截断展示内容
+ok 19 - raw 截断明确记录原长度，只截断展示内容
+  ---
+  duration_ms: 0.381556
+  type: 'test'
+  ...
+# Subtest: HTTP metadata 交付诊断，坏行实时追加可观察且切换会话清空旧问题
+ok 20 - HTTP metadata 交付诊断，坏行实时追加可观察且切换会话清空旧问题
+  ---
+  duration_ms: 35.922864
+  type: 'test'
+  ...
+# Subtest: 原生解码、worker、磁盘缓存及首屏快照保留相同诊断与未知行计量
+ok 21 - 原生解码、worker、磁盘缓存及首屏快照保留相同诊断与未知行计量
+  ---
+  duration_ms: 203.928491
+  type: 'test'
+  ...
+# Subtest: 原生大会话范围按尾部/全部返回，full 不推测未计量行数
+ok 22 - 原生大会话范围按尾部/全部返回，full 不推测未计量行数
+  ---
+  duration_ms: 2111.253313
+  type: 'test'
+  ...
+# Subtest: 原生 HTTP 实时追加后的 raw 诊断与可查看事件一致
+ok 23 - 原生 HTTP 实时追加后的 raw 诊断与可查看事件一致
+  ---
+  duration_ms: 114.050852
+  type: 'test'
+  ...
+# Subtest: 读取 LLM 标题（session- 前缀与裸 uuid 两种文件名）
+ok 24 - 读取 LLM 标题（session- 前缀与裸 uuid 两种文件名）
+  ---
+  duration_ms: 3.090991
+  type: 'test'
+  ...
+# Subtest: 标题为空时 displayTitle 返回 undefined（不拿首条消息冒充标题）
+ok 25 - 标题为空时 displayTitle 返回 undefined（不拿首条消息冒充标题）
+  ---
+  duration_ms: 1.42653
+  type: 'test'
+  ...
+# Subtest: 坏文件 / 缺字段不影响其它会话
+ok 26 - 坏文件 / 缺字段不影响其它会话
+  ---
+  duration_ms: 1.576431
+  type: 'test'
+  ...
+# Subtest: displayTitle 截断过长标题
+ok 27 - displayTitle 截断过长标题
+  ---
+  duration_ms: 2.628115
+  type: 'test'
+  ...
+# Subtest: sessionIdFromFile 从路径解析
+ok 28 - sessionIdFromFile 从路径解析
+  ---
+  duration_ms: 0.429171
+  type: 'test'
+  ...
+# Subtest: decodeFrames: 多帧拼接能一次解完
+ok 29 - decodeFrames: 多帧拼接能一次解完
+  ---
+  duration_ms: 9.79067
+  type: 'test'
+  ...
+# Subtest: decodeFrames: 最后一帧只写了一半时不推进偏移量
+ok 30 - decodeFrames: 最后一帧只写了一半时不推进偏移量
+  ---
+  duration_ms: 0.662151
+  type: 'test'
+  ...
+# Subtest: SessionTailer: 追加写后能读到新增行（增量，不重读）
+ok 31 - SessionTailer: 追加写后能读到新增行（增量，不重读）
+  ---
+  duration_ms: 3.871402
+  type: 'test'
+  ...
+# Subtest: dsh: 时间锚点正确（session 行没有 time 时不能退化成绝对时间戳）
+ok 32 - dsh: 时间锚点正确（session 行没有 time 时不能退化成绝对时间戳）
+  ---
+  duration_ms: 5.864446
+  type: 'test'
+  ...
+# Subtest: dsh: 事件映射与去重（tool-call 块不重复落地、job/* 不产生噪声）
+ok 33 - dsh: 事件映射与去重（tool-call 块不重复落地、job/* 不产生噪声）
+  ---
+  duration_ms: 1.04894
+  type: 'test'
+  ...
+# Subtest: dsh: model / provider 从 request/header 补发，不改变会话状态
+ok 34 - dsh: model / provider 从 request/header 补发，不改变会话状态
+  ---
+  duration_ms: 0.469098
+  type: 'test'
+  ...
+# Subtest: dsh: 审批通知不算用户发言（否则任务目标会被系统提示污染）
+ok 35 - dsh: 审批通知不算用户发言（否则任务目标会被系统提示污染）
+  ---
+  duration_ms: 0.444054
+  type: 'test'
+  ...
+# Subtest: extendIndex: 增量扩展的结果必须等于一次性全量构建
+ok 36 - extendIndex: 增量扩展的结果必须等于一次性全量构建
+  ---
+  duration_ms: 19.521496
+  type: 'test'
+  ...
+# Subtest: 缓存读写往返：内容一致
+ok 37 - 缓存读写往返：内容一致
+  ---
+  duration_ms: 16.317756
+  type: 'test'
+  ...
+# Subtest: key 失效：size / mtime / 适配器 / 窗口任一变化都 miss
+ok 38 - key 失效：size / mtime / 适配器 / 窗口任一变化都 miss
+  ---
+  duration_ms: 2.851272
+  type: 'test'
+  ...
+# Subtest: 活会话不写缓存（30 秒内仍在变化）
+ok 39 - 活会话不写缓存（30 秒内仍在变化）
+  ---
+  duration_ms: 1.475049
+  type: 'test'
+  ...
+# Subtest: 坏缓存不抛错：当作 miss 并删除
+ok 40 - 坏缓存不抛错：当作 miss 并删除
+  ---
+  duration_ms: 7.473325
+  type: 'test'
+  ...
+# Subtest: clearCache 清空所有条目
+ok 41 - clearCache 清空所有条目
+  ---
+  duration_ms: 4.315979
+  type: 'test'
+  ...
+# Subtest: 导航控制：同时间戳保留 seq，边界禁用，实时追加重新启用下一条
+ok 42 - 导航控制：同时间戳保留 seq，边界禁用，实时追加重新启用下一条
+  ---
+  duration_ms: 2.858307
+  type: 'test'
+  ...
+# Subtest: 导航控制：会话切换或手动 seek 后旧异步响应不能改写游标
+ok 43 - 导航控制：会话切换或手动 seek 后旧异步响应不能改写游标
+  ---
+  duration_ms: 0.3809
+  type: 'test'
+  ...
+# Subtest: 导航控制：手动定位使用投影 seq 与服务端前后边界，原生刷新清除旧序号
+ok 44 - 导航控制：手动定位使用投影 seq 与服务端前后边界，原生刷新清除旧序号
+  ---
+  duration_ms: 0.334203
+  type: 'test'
+  ...
+# Subtest: 导航控制：空响应不循环，连续请求只允许当前响应落地
+ok 45 - 导航控制：空响应不循环，连续请求只允许当前响应落地
+  ---
+  duration_ms: 0.24135
+  type: 'test'
+  ...
+# Subtest: 导航控制：手动 seek 后旧请求的错误不覆盖新的定位
+ok 46 - 导航控制：手动 seek 后旧请求的错误不覆盖新的定位
+  ---
+  duration_ms: 0.381128
+  type: 'test'
+  ...
+# Subtest: 失败详情：入口被临时禁用失焦后，连续导航再关闭仍回到外部入口
+ok 47 - 失败详情：入口被临时禁用失焦后，连续导航再关闭仍回到外部入口
+  ---
+  duration_ms: 6.48064
+  type: 'test'
+  ...
+# Subtest: 普通事件详情：关闭抽屉仍恢复打开前的事件入口焦点
+ok 48 - 普通事件详情：关闭抽屉仍恢复打开前的事件入口焦点
+  ---
+  duration_ms: 2.211136
+  type: 'test'
+  ...
+# Subtest: 失败索引：只收明确失败，增量追加与冷读一致且不重复
+ok 49 - 失败索引：只收明确失败，增量追加与冷读一致且不重复
+  ---
+  duration_ms: 13.642937
+  type: 'test'
+  ...
+# Subtest: HTTP 失败导航：同时间戳按 seq 前后定位，边界不循环
+ok 50 - HTTP 失败导航：同时间戳按 seq 前后定位，边界不循环
+  ---
+  duration_ms: 266.89929
+  type: 'test'
+  ...
+# Subtest: HTTP 失败导航：空集合与实时追加返回当前 seq 和完整 payload
+ok 51 - HTTP 失败导航：空集合与实时追加返回当前 seq 和完整 payload
+  ---
+  duration_ms: 36.591713
+  type: 'test'
+  ...
+# Subtest: HTTP 失败导航：非法方向、非法 seq 与缺失前后游标返回 400
+ok 52 - HTTP 失败导航：非法方向、非法 seq 与缺失前后游标返回 400
+  ---
+  duration_ms: 25.520126
+  type: 'test'
+  ...
+# Subtest: 失败计数快照：旧 v4 元数据失效，新快照携带 failureCount
+ok 53 - 失败计数快照：旧 v4 元数据失效，新快照携带 failureCount
+  ---
+  duration_ms: 7.696592
+  type: 'test'
+  ...
+# Subtest: HTTP 原生冷启动：首次失败请求等待索引，实时重建后前后结果一致
+ok 54 - HTTP 原生冷启动：首次失败请求等待索引，实时重建后前后结果一致
+  ---
+  duration_ms: 55.05944
+  type: 'test'
+  ...
+# Subtest: 事件列表：会话没有事件 vs 窗口内没有 vs 筛选无结果
+ok 55 - 事件列表：会话没有事件 vs 窗口内没有 vs 筛选无结果
+  ---
+  duration_ms: 1.720588
+  type: 'test'
+  ...
+# Subtest: 工具列表：同样的三种情况
+ok 56 - 工具列表：同样的三种情况
+  ---
+  duration_ms: 0.284455
+  type: 'test'
+  ...
+# Subtest: 虚拟列表容器：total 相同但容器丢失时也要重建
+ok 57 - 虚拟列表容器：total 相同但容器丢失时也要重建
+  ---
+  duration_ms: 0.33582
+  type: 'test'
+  ...
+# Subtest: 实时投影：following=false、playing=false 时同时间追加更新当前状态并保留播放头
+ok 58 - 实时投影：following=false、playing=false 时同时间追加更新当前状态并保留播放头
+  ---
+  duration_ms: 296.059845
+  type: 'test'
+  ...
+# Subtest: 实时投影：following=false、playing=true 时同时间追加更新当前状态并保留播放头
+ok 59 - 实时投影：following=false、playing=true 时同时间追加更新当前状态并保留播放头
+  ---
+  duration_ms: 46.835844
+  type: 'test'
+  ...
+# Subtest: 实时投影：暂停追加保留已选失败 seq、详情和导航位置
+ok 60 - 实时投影：暂停追加保留已选失败 seq、详情和导航位置
+  ---
+  duration_ms: 42.439893
+  type: 'test'
+  ...
+# Subtest: 实时投影：刷新前的异步 seek 响应不能覆盖追加后的当前投影
+ok 61 - 实时投影：刷新前的异步 seek 响应不能覆盖追加后的当前投影
+  ---
+  duration_ms: 63.514596
+  type: 'test'
+  ...
+# Subtest: 实时投影：同时间原生重建更新当前投影，并清除旧失败序号和详情
+ok 62 - 实时投影：同时间原生重建更新当前投影，并清除旧失败序号和详情
+  ---
+  duration_ms: 44.803144
+  type: 'test'
+  ...
+# Subtest: 实时投影：following=true 时仍推进到新增日志末尾
+ok 63 - 实时投影：following=true 时仍推进到新增日志末尾
+  ---
+  duration_ms: 17.80689
+  type: 'test'
+  ...
+# Subtest: follow 会话：文件增长后 reload 返回更多事件
+ok 64 - follow 会话：文件增长后 reload 返回更多事件
+  ---
+  duration_ms: 36.243177
+  type: 'test'
+  ...
+# Subtest: follow 会话：文件没变时 reload 不重复解码（返回同一索引对象）
+ok 65 - follow 会话：文件没变时 reload 不重复解码（返回同一索引对象）
+  ---
+  duration_ms: 12.31321
+  type: 'test'
+  ...
+# Subtest: follow 原生会话：raw 追加后诊断重算，重复 reload 不累计
+ok 66 - follow 原生会话：raw 追加后诊断重算，重复 reload 不累计
+  ---
+  duration_ms: 5.680058
+  type: 'test'
+  ...
+# Subtest: follow NDJSON：较小/重复原序号的 raw 与截断诊断对应实际事件
+ok 67 - follow NDJSON：较小/重复原序号的 raw 与截断诊断对应实际事件
+  ---
+  duration_ms: 5.94311
+  type: 'test'
+  ...
+# Subtest: Recorder: seq 从 0 开始连续，t 单调不减
+ok 68 - Recorder: seq 从 0 开始连续，t 单调不减
+  ---
+  duration_ms: 9.845778
+  type: 'test'
+  ...
+# Subtest: Recorder: tStep 模式给出合成但单调的时间轴
+ok 69 - Recorder: tStep 模式给出合成但单调的时间轴
+  ---
+  duration_ms: 1.935218
+  type: 'test'
+  ...
+# Subtest: parseNdjson: 坏行被跳过并计入 skipped，好行照常保留
+ok 70 - parseNdjson: 坏行被跳过并计入 skipped，好行照常保留
+  ---
+  duration_ms: 18.151764
+  type: 'test'
+  ...
+# Subtest: parseNdjson: lenient 模式把结构不合法的行降级为 raw 而不是丢弃
+ok 71 - parseNdjson: lenient 模式把结构不合法的行降级为 raw 而不是丢弃
+  ---
+  duration_ms: 0.469086
+  type: 'test'
+  ...
+# Subtest: 坏 JSON 被丢弃，未知类型保留为 raw
+ok 72 - 坏 JSON 被丢弃，未知类型保留为 raw
+  ---
+  duration_ms: 0.372267
+  type: 'test'
+  ...
+# Subtest: 降级 raw 记录原 envelope 序号，缺失或非法序号保持未知
+ok 73 - 降级 raw 记录原 envelope 序号，缺失或非法序号保持未知
+  ---
+  duration_ms: 0.384335
+  type: 'test'
+  ...
+# Subtest: parseNdjson: 乱序 seq 会被稳定排序
+ok 74 - parseNdjson: 乱序 seq 会被稳定排序
+  ---
+  duration_ms: 7.106137
+  type: 'test'
+  ...
+# Subtest: loadNdjson 读回的内容与写入完全一致（无损往返）
+ok 75 - loadNdjson 读回的内容与写入完全一致（无损往返）
+  ---
+  duration_ms: 2.49578
+  type: 'test'
+  ...
+# Subtest: HTTP state: 展示跨度截断后等待仍为 1，实时返回后为 0，倒带恢复 1
+ok 76 - HTTP state: 展示跨度截断后等待仍为 1，实时返回后为 0，倒带恢复 1
+  ---
+  duration_ms: 364.771488
+  type: 'test'
+  ...
+# Subtest: 首屏快照: 截断为最后 2500 跨度后完整等待计数仍保留
+ok 77 - 首屏快照: 截断为最后 2500 跨度后完整等待计数仍保留
+  ---
+  duration_ms: 82.204286
+  type: 'test'
+  ...
+# Subtest: 主区面板：能渲染且显示加载占位
+ok 78 - 主区面板：能渲染且显示加载占位
+  ---
+  duration_ms: 8.707226
+  type: 'test'
+  ...
+# Subtest: 主区面板：iframe 使用嵌入模式并带重试参数
+ok 79 - 主区面板：iframe 使用嵌入模式并带重试参数
+  ---
+  duration_ms: 3.059551
+  type: 'test'
+  ...
+# Subtest: iframe 判定：标题被 app.js 改过也要认得（防反复重载闪烁）
+ok 80 - iframe 判定：标题被 app.js 改过也要认得（防反复重载闪烁）
+  ---
+  duration_ms: 1.386465
+  type: 'test'
+  ...
+# Subtest: 端到端：页面已加载（标题带后缀）时不重载 iframe —— 修复闪烁
+ok 81 - 端到端：页面已加载（标题带后缀）时不重载 iframe —— 修复闪烁
+  ---
+  duration_ms: 1.678997
+  type: 'test'
+  ...
+# Subtest: 端到端：错误页（空标题）才触发重载
+ok 82 - 端到端：错误页（空标题）才触发重载
+  ---
+  duration_ms: 3.269117
+  type: 'test'
+  ...
+# Subtest: 插件宿主：注册的是 /blackbox 前缀路由，且只有一个
+ok 83 - 插件宿主：注册的是 /blackbox 前缀路由，且只有一个
+  ---
+  duration_ms: 140.993509
+  type: 'test'
+  ...
+# Subtest: 插件宿主：带前缀与不带前缀都能取到仪表盘
+ok 84 - 插件宿主：带前缀与不带前缀都能取到仪表盘
+  ---
+  duration_ms: 5.928722
+  type: 'test'
+  ...
+# Subtest: 插件宿主：API 在前缀下可用（含 ?file= 切换会话）
+ok 85 - 插件宿主：API 在前缀下可用（含 ?file= 切换会话）
+  ---
+  duration_ms: 210.677351
+  type: 'test'
+  ...
+# Subtest: 插件宿主：/api/sessions 返回会话列表（含标题字段）
+ok 86 - 插件宿主：/api/sessions 返回会话列表（含标题字段）
+  ---
+  duration_ms: 11.686095
+  type: 'test'
+  ...
+# Subtest: 插件客户端：模块 id 与包名一致，注册侧栏与主区两个面板
+ok 87 - 插件客户端：模块 id 与包名一致，注册侧栏与主区两个面板
+  ---
+  duration_ms: 4.545881
+  type: 'test'
+  ...
+# Subtest: 插件清单：dsh 字段声明了 bundle patch 与 web 客户端
+ok 88 - 插件清单：dsh 字段声明了 bundle patch 与 web 客户端
+  ---
+  duration_ms: 1.181401
+  type: 'test'
+  ...
+# Subtest: fixture 能被完整解析，且事件流按 seq 单调
+ok 89 - fixture 能被完整解析，且事件流按 seq 单调
+  ---
+  duration_ms: 12.706185
+  type: 'test'
+  ...
+# Subtest: seek(t) 等价于从头 fold 到 t（20 个采样点）
+ok 90 - seek(t) 等价于从头 fold 到 t（20 个采样点）
+  ---
+  duration_ms: 24.715451
+  type: 'test'
+  ...
+# Subtest: seek 越界被夹住，不会崩也不会返回未来状态
+ok 91 - seek 越界被夹住，不会崩也不会返回未来状态
+  ---
+  duration_ms: 30.900392
+  type: 'test'
+  ...
+# Subtest: 检查点确实存在，且 seek 的结果与"无检查点"一致
+ok 92 - 检查点确实存在，且 seek 的结果与"无检查点"一致
+  ---
+  duration_ms: 14.512542
+  type: 'test'
+  ...
+# Subtest: 归因：能算出谁被谁挡住了多久
+ok 93 - 归因：能算出谁被谁挡住了多久
+  ---
+  duration_ms: 4.33706
+  type: 'test'
+  ...
+# Subtest: reducer：工具调用/失败/文件/用量累计正确
+ok 94 - reducer：工具调用/失败/文件/用量累计正确
+  ---
+  duration_ms: 55.404197
+  type: 'test'
+  ...
+# Subtest: reducer 对未知字段和错类型是容错的
+ok 95 - reducer 对未知字段和错类型是容错的
+  ---
+  duration_ms: 0.309987
+  type: 'test'
+  ...
+# Subtest: edge 事件按 from→to 去重并累计次数
+ok 96 - edge 事件按 from→to 去重并累计次数
+  ---
+  duration_ms: 10.060999
+  type: 'test'
+  ...
+# Subtest: 标题检查点会写入 run.title（最后一次为准）
+ok 97 - 标题检查点会写入 run.title（最后一次为准）
+  ---
+  duration_ms: 1.144937
+  type: 'test'
+  ...
+# Subtest: 工具三态统计与等待跨度在 seek 和 fold 中保持一致
+ok 98 - 工具三态统计与等待跨度在 seek 和 fold 中保持一致
+  ---
+  duration_ms: 21.81731
+  type: 'test'
+  ...
+# Subtest: 等待统计: 完整前缀、检查点、实时追加及孤立返回保持一致
+ok 99 - 等待统计: 完整前缀、检查点、实时追加及孤立返回保持一致
+  ---
+  duration_ms: 171.910754
+  type: 'test'
+  ...
+# Subtest: 查询 seq：极大、倒退和稀疏源序号不消耗安全 ordinal，冷读与追加一致
+ok 100 - 查询 seq：极大、倒退和稀疏源序号不消耗安全 ordinal，冷读与追加一致
+  ---
+  duration_ms: 11.506987
+  type: 'test'
+  ...
+# Subtest: 查询 seq：丢弃行、空行和未完成半行不占 ordinal，降级无源序号仍保留 null
+ok 101 - 查询 seq：丢弃行、空行和未完成半行不占 ordinal，降级无源序号仍保留 null
+  ---
+  duration_ms: 5.178632
+  type: 'test'
+  ...
+# Subtest: HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合法追加不丢失
+ok 102 - HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合法追加不丢失
+  ---
+  duration_ms: 117.532648
+  type: 'test'
+  ...
+# Subtest: codex: 非零退出码不算成功
+ok 103 - codex: 非零退出码不算成功
+  ---
+  duration_ms: 9.517094
+  type: 'test'
+  ...
+# Subtest: codex: 标准执行头中的零退出码为成功
+ok 104 - codex: 标准执行头中的零退出码为成功
+  ---
+  duration_ms: 0.44948
+  type: 'test'
+  ...
+# Subtest: codex: 没有明确结果的文本为未知
+ok 105 - codex: 没有明确结果的文本为未知
+  ---
+  duration_ms: 0.258086
+  type: 'test'
+  ...
+# Subtest: codex: 正文中的退出码不构成结果
+ok 106 - codex: 正文中的退出码不构成结果
+  ---
+  duration_ms: 0.315146
+  type: 'test'
+  ...
+# Subtest: codex: Final output 正文中的退出码不能覆盖成功
+ok 107 - codex: Final output 正文中的退出码不能覆盖成功
+  ---
+  duration_ms: 0.315751
+  type: 'test'
+  ...
+# Subtest: codex: 结构化错误优先于零退出码
+ok 108 - codex: 结构化错误优先于零退出码
+  ---
+  duration_ms: 0.301218
+  type: 'test'
+  ...
+# Subtest: codex: 结构化退出码可识别
+ok 109 - codex: 结构化退出码可识别
+  ---
+  duration_ms: 0.283598
+  type: 'test'
+  ...
+# Subtest: codex: JSON 编码执行结果可识别
+ok 110 - codex: JSON 编码执行结果可识别
+  ---
+  duration_ms: 0.178186
+  type: 'test'
+  ...
+# Subtest: codex: 布尔成功标识可识别
+ok 111 - codex: 布尔成功标识可识别
+  ---
+  duration_ms: 0.662985
+  type: 'test'
+  ...
+# Subtest: codex: 错类型成功标识为未知
+ok 112 - codex: 错类型成功标识为未知
+  ---
+  duration_ms: 0.723997
+  type: 'test'
+  ...
+# Subtest: codex: 结构化失败优先于矛盾成功标识
+ok 113 - codex: 结构化失败优先于矛盾成功标识
+  ---
+  duration_ms: 0.295747
+  type: 'test'
+  ...
+# Subtest: claude-code: 同一 message.id 的多行只计一次 token、只发一条发言
+ok 114 - claude-code: 同一 message.id 的多行只计一次 token、只发一条发言
+  ---
+  duration_ms: 1.918562
+  type: 'test'
+  ...
+# Subtest: claude-code: 没时间戳的行先缓冲，拿到锚点后仍能对齐相对时间
+ok 115 - claude-code: 没时间戳的行先缓冲，拿到锚点后仍能对齐相对时间
+  ---
+  duration_ms: 0.361447
+  type: 'test'
+  ...
+# Subtest: codex: response_item 与 token_usage_record 映射正确
+ok 116 - codex: response_item 与 token_usage_record 映射正确
+  ---
+  duration_ms: 0.617512
+  type: 'test'
+  ...
+# Subtest: 工具配对：冷读按 session/call 区分同名 agent 的成功、失败、未知与等待
+ok 117 - 工具配对：冷读按 session/call 区分同名 agent 的成功、失败、未知与等待
+  ---
+  duration_ms: 14.525187
+  type: 'test'
+  ...
+# Subtest: 工具配对：增量返回与后续复用 ID 保持跨度、报告及检查点前缀一致
+ok 118 - 工具配对：增量返回与后续复用 ID 保持跨度、报告及检查点前缀一致
+  ---
+  duration_ms: 6.935851
+  type: 'test'
+  ...
+# Subtest: CLI 等待：同一 session 重复开放 ID 时按投影开放调用计数，不累计历史跨度
+ok 119 - CLI 等待：同一 session 重复开放 ID 时按投影开放调用计数，不累计历史跨度
+  ---
+  duration_ms: 2.478412
+  type: 'test'
+  ...
+# Subtest: 工具跨度：重复孤立返回不能覆盖已消费的调用跨度
+ok 120 - 工具跨度：重复孤立返回不能覆盖已消费的调用跨度
+  ---
+  duration_ms: 2.666731
+  type: 'test'
+  ...
+# Subtest: HTTP 工具配对：跨 session 同 call 的实时状态、跨度和 stats 使用同一归属
+ok 121 - HTTP 工具配对：跨 session 同 call 的实时状态、跨度和 stats 使用同一归属
+  ---
+  duration_ms: 100.004555
+  type: 'test'
+  ...
+# Subtest: DSH：从 agent/inbox/spliced 取用户消息，跳过 user-approval
+ok 122 - DSH：从 agent/inbox/spliced 取用户消息，跳过 user-approval
+  ---
+  duration_ms: 6.469835
+  type: 'test'
+  ...
+# Subtest: Claude Code：{"type":"user","message":{"content":[...]}}
+ok 123 - Claude Code：{"type":"user","message":{"content":[...]}}
+  ---
+  duration_ms: 0.860734
+  type: 'test'
+  ...
+# Subtest: Codex：event_msg / user_message
+ok 124 - Codex：event_msg / user_message
+  ---
+  duration_ms: 6.164459
+  type: 'test'
+  ...
+# Subtest: 多帧 zstd：能解出头部行
+ok 125 - 多帧 zstd：能解出头部行
+  ---
+  duration_ms: 18.484366
+  type: 'test'
+  ...
+# Subtest: 头部截断（goal 在 256KB 之后）→ goal 不猜，但 createdAt 仍可取
+ok 126 - 头部截断（goal 在 256KB 之后）→ goal 不猜，但 createdAt 仍可取
+  ---
+  duration_ms: 2.099864
+  type: 'test'
+  ...
+# Subtest: 子 agent 合并：独立 lane + 时间对齐 + 生命周期隔离
+ok 127 - 子 agent 合并：独立 lane + 时间对齐 + 生命周期隔离
+  ---
+  duration_ms: 13.198049
+  type: 'test'
+  ...
+# Subtest: 没有 subagent/catalog 时不改变事件
+ok 128 - 没有 subagent/catalog 时不改变事件
+  ---
+  duration_ms: 1.776027
+  type: 'test'
+  ...
+# Subtest: 快照读写往返：内容一致
+ok 129 - 快照读写往返：内容一致
+  ---
+  duration_ms: 8.861257
+  type: 'test'
+  ...
+# Subtest: key 失效：文件变化后不再返回旧快照
+ok 130 - key 失效：文件变化后不再返回旧快照
+  ---
+  duration_ms: 2.580348
+  type: 'test'
+  ...
+# Subtest: 活会话不写快照
+ok 131 - 活会话不写快照
+  ---
+  duration_ms: 2.723632
+  type: 'test'
+  ...
+# Subtest: 坏快照当作 miss 并删除
+ok 132 - 坏快照当作 miss 并删除
+  ---
+  duration_ms: 3.353139
+  type: 'test'
+  ...
+# Subtest: 结构不完整（缺 state/events）也当 miss
+ok 133 - 结构不完整（缺 state/events）也当 miss
+  ---
+  duration_ms: 2.105391
+  type: 'test'
+  ...
+# Subtest: clearSnapshots 清空
+ok 134 - clearSnapshots 清空
+  ---
+  duration_ms: 32.159074
+  type: 'test'
+  ...
+# Subtest: 旧 v2 快照没有完整前缀等待统计，应当拒绝复用
+ok 135 - 旧 v2 快照没有完整前缀等待统计，应当拒绝复用
+  ---
+  duration_ms: 8.496437
+  type: 'test'
+  ...
+# Subtest: discoverAll: 三种 runtime 的目录结构都能认出来
+ok 136 - discoverAll: 三种 runtime 的目录结构都能认出来
+  ---
+  duration_ms: 12.132058
+  type: 'test'
+  ...
+# Subtest: decodeClaudeProject: cwd 变形能还原
+ok 137 - decodeClaudeProject: cwd 变形能还原
+  ---
+  duration_ms: 0.233022
+  type: 'test'
+  ...
+# Subtest: TextTail: 只读新增字节，半行留到下一轮
+ok 138 - TextTail: 只读新增字节，半行留到下一轮
+  ---
+  duration_ms: 4.481278
+  type: 'test'
+  ...
+# Subtest: pricing: 模型名归一化与 provider 别名
+ok 139 - pricing: 模型名归一化与 provider 别名
+  ---
+  duration_ms: 0.732101
+  type: 'test'
+  ...
+# Subtest: pricing: 未知模型必须返回 missing，绝不编造
+ok 140 - pricing: 未知模型必须返回 missing，绝不编造
+  ---
+  duration_ms: 0.313768
+  type: 'test'
+  ...
+# Subtest: pricing: 币种折算与缓存价参与计算
+ok 141 - pricing: 币种折算与缓存价参与计算
+  ---
+  duration_ms: 0.288952
+  type: 'test'
+  ...
+# Subtest: summarizeSession: 三态返回和未返回调用分别累计，孤立返回仍参与工具统计
+ok 142 - summarizeSession: 三态返回和未返回调用分别累计，孤立返回仍参与工具统计
+  ---
+  duration_ms: 10.52621
+  type: 'test'
+  ...
+# Subtest: app.js 里 import 的本地模块都真实存在
+ok 143 - app.js 里 import 的本地模块都真实存在
+  ---
+  duration_ms: 2.467893
+  type: 'test'
+  ...
+# Subtest: index.html 引用的入口脚本存在，且带启动兜底
+ok 144 - index.html 引用的入口脚本存在，且带启动兜底
+  ---
+  duration_ms: 0.788893
+  type: 'test'
+  ...
+# Subtest: 页面引用的样式与图标文件存在
+ok 145 - 页面引用的样式与图标文件存在
+  ---
+  duration_ms: 0.926685
+  type: 'test'
+  ...
+# Subtest: 总览/对比页面引用的脚本存在
+ok 146 - 总览/对比页面引用的脚本存在
+  ---
+  duration_ms: 0.660445
+  type: 'test'
+  ...
+# Subtest: clampWindow: 越界被夹回，反向区间自动排序
+ok 147 - clampWindow: 越界被夹回，反向区间自动排序
+  ---
+  duration_ms: 2.648238
+  type: 'test'
+  ...
+# Subtest: clampWindow: 太窄的窗口会撑到最小宽度，且不越界
+ok 148 - clampWindow: 太窄的窗口会撑到最小宽度，且不越界
+  ---
+  duration_ms: 0.37365
+  type: 'test'
+  ...
+# Subtest: zoomWindow: 锚点在屏幕上的相对位置保持不变（滚轮对着哪就放大哪）
+ok 149 - zoomWindow: 锚点在屏幕上的相对位置保持不变（滚轮对着哪就放大哪）
+  ---
+  duration_ms: 0.273632
+  type: 'test'
+  ...
+# Subtest: zoomWindow: 不会缩到 0，也不会超出总时长
+ok 150 - zoomWindow: 不会缩到 0，也不会超出总时长
+  ---
+  duration_ms: 0.453364
+  type: 'test'
+  ...
+# Subtest: zoomWindow: 靠近边界时仍不越界
+ok 151 - zoomWindow: 靠近边界时仍不越界
+  ---
+  duration_ms: 0.216359
+  type: 'test'
+  ...
+# Subtest: panWindow: 平移不越界，窗口宽度不变
+ok 152 - panWindow: 平移不越界，窗口宽度不变
+  ---
+  duration_ms: 0.324438
+  type: 'test'
+  ...
+# Subtest: brushWindow: 反向框选也能得到正确区间，极窄框选被撑开
+ok 153 - brushWindow: 反向框选也能得到正确区间，极窄框选被撑开
+  ---
+  duration_ms: 0.291025
+  type: 'test'
+  ...
+# Subtest: isFullWindow: 全量判定有容差
+ok 154 - isFullWindow: 全量判定有容差
+  ---
+  duration_ms: 0.198524
+  type: 'test'
+  ...
+# Subtest: xOf / tOf 互逆
+ok 155 - xOf / tOf 互逆
+  ---
+  duration_ms: 0.609488
+  type: 'test'
+  ...
+# Subtest: intersects: 进行中的调用（end=null）算相交
+ok 156 - intersects: 进行中的调用（end=null）算相交
+  ---
+  duration_ms: 0.585093
+  type: 'test'
+  ...
+# Subtest: 三态结果: 解码缓存、总览缓存与首屏快照往返保持未知和等待
+ok 157 - 三态结果: 解码缓存、总览缓存与首屏快照往返保持未知和等待
+  ---
+  duration_ms: 24.42078
+  type: 'test'
+  ...
+# Subtest: 调用与序号语义：旧 v5 events 缓存不能恢复过期投影
+ok 158 - 调用与序号语义：旧 v5 events 缓存不能恢复过期投影
+  ---
+  duration_ms: 2.415187
+  type: 'test'
+  ...
+# Subtest: 调用与序号语义：旧 v5 snapshot 缓存不能恢复过期投影
+ok 159 - 调用与序号语义：旧 v5 snapshot 缓存不能恢复过期投影
+  ---
+  duration_ms: 2.073465
+  type: 'test'
+  ...
+# Subtest: CLI: 未知工具返回显示未知，统计列出明确成功与未知并保留等待调用
+ok 160 - CLI: 未知工具返回显示未知，统计列出明确成功与未知并保留等待调用
+  ---
+  duration_ms: 7.798944
+  type: 'test'
+  ...
+# Subtest: CLI: 孤立返回与未返回调用并存时，等待数只来自开放调用
+ok 161 - CLI: 孤立返回与未返回调用并存时，等待数只来自开放调用
+  ---
+  duration_ms: 3.046626
+  type: 'test'
+  ...
+# Subtest: 浏览器成本对比: 未定价成本整行展示未知，已定价侧保持真实值
+ok 162 - 浏览器成本对比: 未定价成本整行展示未知，已定价侧保持真实值
+  ---
+  duration_ms: 3.297996
+  type: 'test'
+  ...
+# Subtest: 浏览器工具瀑布: 未知与等待均有文字且不使用失败样式
+ok 163 - 浏览器工具瀑布: 未知与等待均有文字且不使用失败样式
+  ---
+  duration_ms: 3.894124
+  type: 'test'
+  ...
+# Subtest: 浏览器瀑布: 无新调用时跨越返回边界更新 true 结果
+ok 164 - 浏览器瀑布: 无新调用时跨越返回边界更新 true 结果
+  ---
+  duration_ms: 3.300442
+  type: 'test'
+  ...
+# Subtest: 浏览器瀑布: 无新调用时跨越返回边界更新 false 结果
+ok 165 - 浏览器瀑布: 无新调用时跨越返回边界更新 false 结果
+  ---
+  duration_ms: 2.138958
+  type: 'test'
+  ...
+# Subtest: 浏览器瀑布: 无新调用时跨越返回边界更新 undefined 结果
+ok 166 - 浏览器瀑布: 无新调用时跨越返回边界更新 undefined 结果
+  ---
+  duration_ms: 1.828703
+  type: 'test'
+  ...
+# Subtest: 浏览器瀑布: onlyFail 在返回后显示失败，倒带后隐藏失败
+ok 167 - 浏览器瀑布: onlyFail 在返回后显示失败，倒带后隐藏失败
+  ---
+  duration_ms: 2.367875
+  type: 'test'
+  ...
+# Subtest: 浏览器 KPI: 超过 2500 跨度时等待数仍来自完整前缀，倒带后也准确
+ok 168 - 浏览器 KPI: 超过 2500 跨度时等待数仍来自完整前缀，倒带后也准确
+  ---
+  duration_ms: 31.686733
+  type: 'test'
+  ...
+1..168
+# tests 168
+# suites 0
+# pass 168
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12491.602113

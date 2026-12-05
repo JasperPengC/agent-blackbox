@@ -1,0 +1,217 @@
+✖ 工具配对：冷读按 session/call 区分同名 agent 的成功、失败、未知与等待 (3.428482ms)
+✖ 工具配对：增量返回与后续复用 ID 保持跨度、报告及检查点前缀一致 (0.886974ms)
+✖ CLI 等待：同一 session 重复开放 ID 时按投影开放调用计数，不累计历史跨度 (1.487929ms)
+✖ 工具跨度：重复孤立返回不能覆盖已消费的调用跨度 (0.44278ms)
+✖ HTTP 工具配对：跨 session 同 call 的实时状态、跨度和 stats 使用同一归属 (37.405921ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 242.533685
+
+✖ failing tests:
+
+test at test/session-call-pairing.test.ts:58:1
+✖ 工具配对：冷读按 session/call 区分同名 agent 的成功、失败、未知与等待 (3.428482ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+      'child-pending': {
+        calls: 1,
+        fails: 0,
+  +     ms: 10,
+  -     ms: 0,
+        successes: 0,
+  +     unknowns: 1
+  -     unknowns: 0
+      },
+      'child-success': {
+        calls: 1,
+  +     fails: 1,
+  +     ms: 10,
+  +     successes: 0,
+  -     fails: 0,
+  -     ms: 20,
+  -     successes: 1,
+        unknowns: 0
+      },
+      'parent-fail': {
+        calls: 1,
+  +     fails: 0,
+  +     ms: 0,
+  -     fails: 1,
+  -     ms: 20,
+        successes: 0,
+        unknowns: 0
+      },
+      'parent-unknown': {
+        calls: 1,
+        fails: 0,
+  +     ms: 0,
+  -     ms: 20,
+        successes: 0,
+  +     unknowns: 0
+  -     unknowns: 1
+      },
+  +   unknown: {
+  +     calls: 0,
+  +     fails: 0,
+  +     ms: 0,
+  +     successes: 1,
+  +     unknowns: 0
+  +   }
+    }
+
+      at assertPairing (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:26:10)
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:59:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { 'parent-fail': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 }, 'child-success': { calls: 1, successes: 0, fails: 1, unknowns: 0, ms: 10 }, unknown: { calls: 0, successes: 1, fails: 0, unknowns: 0, ms: 0 }, 'parent-unknown': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 }, 'child-pending': { calls: 1, successes: 0, fails: 0, unknowns: 1, ms: 10 } },
+    expected: { 'parent-fail': { calls: 1, successes: 0, fails: 1, unknowns: 0, ms: 20 }, 'child-success': { calls: 1, successes: 1, fails: 0, unknowns: 0, ms: 20 }, 'parent-unknown': { calls: 1, successes: 0, fails: 0, unknowns: 1, ms: 20 }, 'child-pending': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-call-pairing.test.ts:62:1
+✖ 工具配对：增量返回与后续复用 ID 保持跨度、报告及检查点前缀一致 (0.886974ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+      'child-pending': {
+        calls: 1,
+        fails: 0,
+  +     ms: 10,
+  -     ms: 0,
+        successes: 0,
+  +     unknowns: 1
+  -     unknowns: 0
+      },
+      'child-success': {
+        calls: 1,
+  +     fails: 1,
+  +     ms: 10,
+  +     successes: 0,
+  -     fails: 0,
+  -     ms: 20,
+  -     successes: 1,
+        unknowns: 0
+      },
+      'parent-fail': {
+        calls: 1,
+  +     fails: 0,
+  +     ms: 0,
+  -     fails: 1,
+  -     ms: 20,
+        successes: 0,
+        unknowns: 0
+      },
+      'parent-unknown': {
+        calls: 1,
+        fails: 0,
+  +     ms: 0,
+  -     ms: 20,
+        successes: 0,
+  +     unknowns: 0
+  -     unknowns: 1
+      },
+  +   unknown: {
+  +     calls: 0,
+  +     fails: 0,
+  +     ms: 0,
+  +     successes: 1,
+  +     unknowns: 0
+  +   }
+    }
+
+      at assertPairing (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:26:10)
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:67:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { 'parent-fail': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 }, 'child-success': { calls: 1, successes: 0, fails: 1, unknowns: 0, ms: 10 }, unknown: { calls: 0, successes: 1, fails: 0, unknowns: 0, ms: 0 }, 'parent-unknown': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 }, 'child-pending': { calls: 1, successes: 0, fails: 0, unknowns: 1, ms: 10 } },
+    expected: { 'parent-fail': { calls: 1, successes: 0, fails: 1, unknowns: 0, ms: 20 }, 'child-success': { calls: 1, successes: 1, fails: 0, unknowns: 0, ms: 20 }, 'parent-unknown': { calls: 1, successes: 0, fails: 0, unknowns: 1, ms: 20 }, 'child-pending': { calls: 1, successes: 0, fails: 0, unknowns: 0, ms: 0 } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-call-pairing.test.ts:70:1
+✖ CLI 等待：同一 session 重复开放 ID 时按投影开放调用计数，不累计历史跨度 (1.487929ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  2 !== 1
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:78:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-call-pairing.test.ts:84:1
+✖ 工具跨度：重复孤立返回不能覆盖已消费的调用跨度 (0.44278ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  +     20,
+  +     true
+  -     10,
+  -     false
+      ]
+    ]
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:89:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 20, true ] ],
+    expected: [ [ 10, false ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/session-call-pairing.test.ts:94:1
+✖ HTTP 工具配对：跨 session 同 call 的实时状态、跨度和 stats 使用同一归属 (37.405921ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  2 !== 1
+
+      at TestContext.<anonymous> (file:///Users/cuiyupeng/.codex/worktrees/v02-reliability/agent-blackbox/test/session-call-pairing.test.ts:118:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

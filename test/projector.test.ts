@@ -14,6 +14,7 @@ import { parseNdjson } from '../src/ndjson.ts'
 import {
   attribution,
   buildIndex,
+  extendIndex,
   fold,
   initialState,
   refreshBlocked,
@@ -103,6 +104,7 @@ test('reducer：工具调用/失败/文件/用量累计正确', () => {
   const final = seek(ix, ix.duration)
   assert.equal(final.stats.toolCalls, 29)
   assert.equal(final.stats.toolFails, 2)
+  assert.deepEqual(ix.failures.map((e) => e.seq), [25, 26, 52, 53], '工具失败与 error 都可定位')
   assert.equal(final.stats.files, 10)
   assert.equal(final.stats.tokens.in, 63500)
   assert.equal(final.run.status, 'done')
@@ -147,4 +149,60 @@ test('标题检查点会写入 run.title（最后一次为准）', () => {
   ] as Event[]
   const state = fold(events)
   assert.equal(state.run.title, '智能体黑匣子')
+})
+
+test('工具三态统计与等待跨度在 seek 和 fold 中保持一致', () => {
+  const rows: Array<{ kind: Event['kind']; call?: string; data: Event['data'] }> = [
+    { kind: 'tool.call', call: 'success', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'success', data: { ok: true } },
+    { kind: 'tool.call', call: 'failed', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'failed', data: { ok: false } },
+    { kind: 'tool.call', call: 'unknown', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'unknown', data: {} },
+    { kind: 'tool.call', call: 'wrong-type', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'wrong-type', data: { ok: 'false' } },
+    { kind: 'tool.call', call: 'pending', data: { tool: 'shell' } },
+    { kind: 'tool.result', call: 'orphan', data: { tool: 'read' } },
+  ]
+  const events: Event[] = rows.map((row, seq) => ({ v: 1, seq, t: seq * 10, run: 'r', session: 's', agent: 'a', ...row }))
+  const ix = buildIndex(events, { every: 2 })
+  const final = seek(ix, ix.duration)
+  assert.equal(final.stats.toolCalls, 5)
+  assert.equal(final.stats.toolSuccesses, 1)
+  assert.equal(final.stats.toolFails, 1)
+  assert.equal(final.stats.toolUnknowns, 3)
+  assert.equal(final.stats.toolPending, 1)
+  assert.deepEqual(ix.derived.tools['shell'], { calls: 5, successes: 1, fails: 1, unknowns: 2, ms: 40 })
+  assert.deepEqual(ix.derived.tools['read'], { calls: 0, successes: 0, fails: 0, unknowns: 1, ms: 0 })
+  assert.deepEqual(ix.spans.map((s) => [s.call, s.ok, s.end]), [
+    ['success', true, 10], ['failed', false, 30], ['unknown', undefined, 50], ['wrong-type', undefined, 70], ['pending', undefined, null],
+  ])
+  for (const e of events) assert.deepEqual(semantic(seek(ix, e.t)), semantic(fold(events.slice(0, e.seq + 1))))
+})
+
+test('等待统计: 完整前缀、检查点、实时追加及孤立返回保持一致', () => {
+  const rows: Array<{ kind: Event['kind']; call: string; data: Event['data'] }> = [
+    { kind: 'tool.call', call: 'old-pending', data: { tool: 'shell' } },
+  ]
+  for (let i = 0; i < 2500; i++) rows.push(
+    { kind: 'tool.call', call: `c${i}`, data: { tool: 'shell' } },
+    { kind: 'tool.result', call: `c${i}`, data: { ok: true } },
+  )
+  rows.push({ kind: 'tool.result', call: 'orphan', data: { ok: false } })
+  const events: Event[] = rows.map((row, seq) => ({ v: 1, seq, t: seq, run: 'r', session: 's', agent: 'a', ...row }))
+  const ix = buildIndex(events)
+  assert.equal(seek(ix, 0).stats.toolPending, 1)
+  assert.equal(seek(ix, 1).stats.toolPending, 2)
+  for (const t of [2, 2501, 4999, ix.duration]) {
+    const projected = seek(ix, t)
+    assert.equal(projected.stats.toolPending, t % 2 === 0 || t === ix.duration ? 1 : 2)
+    assert.deepEqual(semantic(projected), semantic(fold(events.filter((e) => e.t <= t))))
+  }
+  assert.equal(ix.spans.slice(-2500).filter((span) => span.end === null).length, 0)
+  const result: Event = { v: 1, seq: events.length, t: ix.duration + 1, run: 'r', session: 's', agent: 'a', kind: 'tool.result', call: 'old-pending', data: {} }
+  extendIndex(ix, [result])
+  assert.equal(seek(ix, ix.duration).stats.toolPending, 0)
+  assert.equal(seek(ix, 0).stats.toolPending, 1)
+  assert.equal(seek(ix, 2501).stats.toolPending, 2)
+  assert.deepEqual(semantic(seek(ix, ix.duration)), semantic(fold([...events, result])))
 })
