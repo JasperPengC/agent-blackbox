@@ -76,7 +76,7 @@
     "url": "https://github.com/JasperPengC/agent-blackbox/issues"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "typescript": "^5.9.0"
   },
   "main": "dist/cli.js"
