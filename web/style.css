@@ -247,6 +247,7 @@ main {
 .stage-col { display: grid; grid-template-rows: minmax(0, auto) minmax(0, 1fr); min-height: 0; min-width: 0; }
 @media (max-width: 980px) { .stage-col { grid-template-rows: minmax(0, auto) minmax(0, 1fr); } }
 .inspector-col { border-left: 1px solid var(--line); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; background: var(--surface); }
+.inspector-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 
 .block { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .block-head {
@@ -401,7 +402,34 @@ main {
   background: var(--surface-2); color: var(--text-3); border: 1px solid var(--line);
 }
 .chipbtn.on { color: #07121f; font-weight: 600; }
-.rlist { overflow-y: auto; min-height: 0; }
+.rlist { flex: 1; overflow-y: auto; min-height: 0; }
+.rlist[hidden], .retry-view[hidden], .retry-range[hidden] { display: none; }
+.retry-range { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--line); color: var(--warn); font-size: var(--fs-2xs); line-height: 1.5; }
+.retry-view { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
+.retry-card { margin: 0 0 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+.retry-card[open] { border-color: var(--line-strong); }
+.retry-card summary { display: grid; grid-template-columns: 10px 54px minmax(62px, .8fr) minmax(0, 1.5fr); align-items: center; gap: 7px; padding: 8px; cursor: pointer; list-style: none; }
+.retry-card summary::-webkit-details-marker { display: none; }
+.retry-card summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.retry-card summary::before { content: '›'; color: var(--text-4); font-size: 16px; transition: transform .12s; }
+.retry-card[open] summary::before { transform: rotate(90deg); }
+.retry-time { color: var(--text-4); font-size: var(--fs-2xs); font-family: var(--mono); }
+.retry-card-title { color: var(--text); font-size: var(--fs-xs); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retry-status { color: var(--accent); font-size: var(--fs-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retry-card-body { padding: 0 9px 9px 25px; display: grid; gap: 8px; }
+.retry-facts { display: flex; flex-wrap: wrap; gap: 5px; }
+.retry-facts span { padding: 2px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: var(--fs-2xs); overflow-wrap: anywhere; }
+.retry-failure { display: grid; gap: 3px; min-width: 0; font-size: var(--fs-2xs); }
+.retry-failure b { color: var(--text-4); font-weight: 500; }
+.retry-failure span { color: var(--text-2); overflow-wrap: anywhere; }
+.retry-issues { color: var(--warn); font-size: var(--fs-2xs); overflow-wrap: anywhere; }
+.retry-stages { display: grid; gap: 4px; }
+.retry-evidence { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 4px; background: var(--surface-2); font-size: var(--fs-2xs); color: var(--text-3); }
+.retry-evidence-label { color: var(--text-2); }
+.retry-unseen { opacity: .7; }
+.retry-open { justify-self: start; }
+.retry-empty { color: var(--text-3); }
+.retry-empty .pill-btn { margin-top: 4px; }
 .rrow {
   display: grid; grid-template-columns: 44px 14px minmax(0, 1fr); gap: 5px;
   padding: 3px var(--sp-3); font-size: var(--fs-xs); border-left: 2px solid transparent;
@@ -417,6 +445,12 @@ main {
 .rrow .d span { color: var(--text-3); }
 .rrow.is-err .d { color: #fca5a5; }
 .rfoot { border-top: 1px solid var(--line); padding: 6px var(--sp-3); font-size: var(--fs-2xs); color: var(--text-4); }
+@media (max-width: 560px) {
+  .retry-card summary { grid-template-columns: 8px 42px minmax(52px, .7fr) minmax(0, 1.3fr); gap: 4px; padding: 7px 5px; }
+  .retry-card-body { padding-left: 8px; }
+  .retry-evidence { grid-template-columns: 48px minmax(0, 1fr); }
+  .retry-evidence .pill-btn { grid-column: 2; justify-self: start; }
+}
 
 /* ── 底栏 ─────────────────────────────────────────────────────────────── */
 .transport { grid-row: 4; border-top: 1px solid var(--line); background: var(--chrome-bottom); display: flex; flex-direction: column; min-height: 0; }

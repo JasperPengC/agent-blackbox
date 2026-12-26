@@ -31,6 +31,15 @@ import { initTooltips } from './tooltip.js'
 import { getPins, onPinsChange, togglePin } from './pins.js'
 import { emptyStateMessage, listNeedsRebuild } from './list-state.js'
 import { createFailureNavigation } from './failure-navigation.js'
+import {
+  retryActivityLabel,
+  retryCoverageText,
+  retryRecordSummary,
+  retryStateText,
+  retryStatusAt,
+  retryStatusLabel,
+  visibleRetryEvidence,
+} from './retry-view.js'
 
 import {
   brushWindow,
@@ -213,6 +222,14 @@ let onlyFail = false
 let wfTool = null
 let cursorIndex = -1
 let visibleRows = []
+let retryResponse = { total: 0, records: [], coverage: 'full', loading: true, notice: '' }
+let retryError = ''
+let retryRequest = 0
+let retryTimer = null
+let lastRetryRefreshAt = 0
+let retryVisibleRows = []
+let retryExpanded = new Set()
+let retryCursor = -1
 let drawerData = null
 let seekSeq = 0
 let staticReq = 0
@@ -234,6 +251,7 @@ const renderers = {
   stagefeed: renderStageFeed,
   waterfall: renderWaterfall,
   list: renderList,
+  retryList: renderRetryList,
   timelineStatic: invalidateTimeline,
 }
 const renderTimings = {}
@@ -509,6 +527,16 @@ async function switchSession(file) {
   wfTool = null
   cursorIndex = -1
   visibleRows = []
+  retryRequest++
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  retryTimer = null
+  retryResponse = { total: 0, records: [], coverage: 'full', loading: true, notice: '' }
+  retryError = ''
+  retryVisibleRows = []
+  retryExpanded.clear()
+  retryCursor = -1
+  $('#retryView').innerHTML = '<div class="empty empty-lg retry-empty"><span>正在读取重试证据…</span></div>'
+  $('#rInfo').textContent = tab === 'retries' ? '正在读取重试证据…' : ''
   staticDirty = true
   // 上一个会话的渲染签名/列表缓存不能带到新会话（否则会被"没变化"跳过）
   renderSig.clear()
@@ -531,6 +559,7 @@ async function switchSession(file) {
     following = true
     await seek(meta.duration)
     if (gen !== dataGen) return
+    if (tab === 'retries') void refreshRetries(true)
     mark(...Object.keys(renderers))
     markDataReady()
     if (meta.follow) liveTimer = setInterval(liveTick, 800)
@@ -956,6 +985,7 @@ async function seek(t, options = {}) {
     if (playing) mark('waterfall')
     else scheduleWindowEvents()
     if (focusMode && (playing || (following && meta?.follow))) updateFocus(target)
+    if (tab === 'retries' && !playing) void refreshRetries(true)
     return true
   } catch {
     /* 文件正在写时的瞬时失败，下一轮会补上 */
@@ -1194,6 +1224,7 @@ function loop(now) {
     lastEventsFetch = now
     scheduleWindowEvents()
   }
+  if (tab === 'retries' && revealMode() && now - lastRetryRefreshAt > 750) void refreshRetries(true)
   requestAnimationFrame(loop)
 }
 
@@ -1986,6 +2017,14 @@ function renderList() {
   // 数据没到：保留骨架行
   if (!dataReady) return
   if (!meta) return
+  if (tab === 'retries') {
+    $('#rlist').hidden = true
+    $('#retryView').hidden = false
+    renderRetryList()
+    return
+  }
+  $('#rlist').hidden = false
+  $('#retryView').hidden = true
   const reveal = revealMode()
   const revealedEvents = reveal ? windowEvents.filter((e) => e.t <= currentT + 1) : windowEvents
   const listSig = JSON.stringify([
@@ -2059,6 +2098,138 @@ function renderList() {
   listHTML = html
   cursorIndex = -1
   paintListWindow(true)
+}
+
+async function refreshRetries(force = false) {
+  if (!meta || tab !== 'retries') return
+  const now = performance.now()
+  if (!force && now - lastRetryRefreshAt < 700) return
+  lastRetryRefreshAt = now
+  if (retryTimer !== null) clearTimeout(retryTimer)
+  retryTimer = null
+  const gen = dataGen
+  const mine = ++retryRequest
+  retryError = ''
+  retryResponse = { ...retryResponse, loading: true }
+  mark('retryList')
+  const params = new URLSearchParams(location.search)
+  const full = params.get('full') === '1' ? '&full=1' : ''
+  try {
+    const result = await api(`api/retries?at=${Math.round(currentT)}&limit=500${full}`)
+    if (mine !== retryRequest || gen !== dataGen) return
+    retryResponse = result
+    retryError = ''
+    if (result.loading) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        void refreshRetries(true)
+      }, 500)
+    }
+  } catch (error) {
+    if (mine !== retryRequest || gen !== dataGen || error?.name === 'AbortError') return
+    retryError = `读取重试证据失败：${error instanceof Error ? error.message : String(error)}`
+    retryResponse = { ...retryResponse, loading: false }
+  }
+  mark('retryList')
+}
+
+function renderRetryList() {
+  const el = $('#retryView')
+  if (!el || tab !== 'retries' || !dataReady) return
+  el.setAttribute('aria-busy', String(retryResponse.loading))
+  const query = search.trim().toLowerCase()
+  const candidates = retryResponse.records.filter((record) => {
+    const evidence = visibleRetryEvidence(record, currentT)
+    return evidence.scheduled || evidence.started || evidence.activity
+  })
+  retryVisibleRows = candidates.filter((record) => {
+    if (!query) return true
+    const failure = record.failure?.message ?? record.failure?.code ?? record.failure?.status ?? ''
+    return [record.retryId, record.provider, failure].some((value) => String(value ?? '').toLowerCase().includes(query))
+  })
+  let message = retryStateText(retryResponse, retryError, Boolean(query))
+  if (!retryError && !query && retryResponse.records.length > 0 && candidates.length === 0) {
+    message = '当前播放头之前没有已观察到的 DSH 重试证据'
+  }
+  const coverage = retryCoverageText(retryResponse)
+  $('#retryRange').textContent = coverage
+  $('#retryRange').hidden = coverage === ''
+  $('#rInfo').textContent = retryError ? '' : `显示 ${retryVisibleRows.length} / ${retryResponse.total} 条 · 当前 ${fmtT1(currentT)} · ↑↓ 选择 · Enter 详情`
+  if (retryError || retryResponse.loading || retryVisibleRows.length === 0) {
+    el.innerHTML = `<div class="empty empty-lg retry-empty"><span>${esc(message)}</span>${retryError ? '<button class="pill-btn" data-retry-refresh>重新读取</button>' : ''}</div>`
+    return
+  }
+  const rows = retryVisibleRows.map((record, index) => {
+    const summary = retryRecordSummary(record)
+    const evidence = visibleRetryEvidence(record, currentT)
+    const status = retryStatusLabel(retryStatusAt(record, currentT))
+    const seen = [evidence.scheduled, evidence.started, evidence.activity].filter(Boolean)
+    const first = seen.reduce((earliest, item) => item.t < earliest.t ? item : earliest)
+    const stages = [
+      ['scheduled', '调度', evidence.scheduled],
+      ['started', '启动', evidence.started],
+      ['activity', '后续活动', evidence.activity],
+    ].map(([phase, label, item]) => item
+      ? `<div class="retry-evidence"><span class="retry-evidence-label">${label}</span><span>API seq ${item.seq} · ${fmtT1(item.t)} · 源 seq ${item.sourceSeq === undefined ? '未知' : item.sourceSeq}${phase === 'activity' ? ` · ${esc(retryActivityLabel(item.activity))}` : ''}</span><button class="pill-btn" data-retry-phase="${phase}" data-retry-index="${index}">跳到${label}</button></div>`
+      : `<div class="retry-evidence retry-unseen"><span class="retry-evidence-label">${label}</span><span>尚未观察到</span></div>`).join('')
+    const issues = record.issues.length ? `<div class="retry-issues">${record.issues.map((issue) => esc(issue)).join(' · ')}</div>` : ''
+    return `<details class="retry-card" role="listitem" data-retry-index="${index}" ${retryExpanded.has(record.id) ? 'open' : ''}>
+      <summary data-retry-summary="${index}" tabindex="0"><span class="retry-time">${fmtT1(first.t)}</span><span class="retry-card-title">${summary.retryId}</span><span class="retry-status">${esc(status)}</span></summary>
+      <div class="retry-card-body"><div class="retry-facts"><span>${summary.retry} · ${summary.maxRetries}</span><span>${summary.provider}</span><span>等待 ${summary.delay}</span><span>${summary.session} · ${summary.agent} · ${summary.turn} · ${summary.step}</span></div>
+        <div class="retry-failure"><b>失败记录</b><span>${summary.failure}</span></div>${issues}<div class="retry-stages">${stages}</div>
+        <button class="pill-btn retry-open" data-retry-open="${index}">打开证据详情</button>
+      </div></details>`
+  }).join('')
+  el.innerHTML = rows
+  el.querySelectorAll('details[data-retry-index]').forEach((detail) => {
+    detail.addEventListener('toggle', () => {
+      const record = retryVisibleRows[Number(detail.dataset.retryIndex)]
+      if (!record) return
+      if (detail.open) retryExpanded.add(record.id)
+      else retryExpanded.delete(record.id)
+    })
+  })
+}
+
+async function jumpRetryEvidence(index, phase, trigger) {
+  const record = retryVisibleRows[index]
+  const evidence = record && visibleRetryEvidence(record, currentT)[phase]
+  if (!record || !evidence) return
+  const gen = dataGen
+  setPlaying(false)
+  following = false
+  mark('chrome')
+  if (!await seek(evidence.t) || gen !== dataGen) return
+  if (trigger?.isConnected) trigger.focus()
+}
+
+function openRetryEvidence(index, trigger) {
+  const record = retryVisibleRows[index]
+  if (!record) return
+  const evidence = visibleRetryEvidence(record, currentT)
+  const visible = [evidence.scheduled, evidence.started, evidence.activity].filter(Boolean)
+  const anchor = visible.at(-1)
+  openDrawer({
+    kind: 'retry.diagnostic',
+    seq: anchor?.seq,
+    t: anchor?.t,
+    id: record.id,
+    session: record.session,
+    agent: record.agent,
+    retryId: record.retryId,
+    retry: record.retry,
+    maxRetries: record.maxRetries,
+    provider: record.provider,
+    mode: record.mode,
+    policyKey: record.policyKey,
+    delayMs: record.delayMs,
+    failure: record.failure,
+    status: retryStatusAt(record, currentT),
+    issues: record.issues,
+    scheduled: evidence.scheduled,
+    started: evidence.started,
+    activity: evidence.activity,
+  }, trigger)
 }
 
 /** 行高与 CSS 对齐（.rrow height: 23px） */
@@ -2180,6 +2351,14 @@ function moveCursor(delta) {
     })
     if (cursorIndex >= 0) el.setAttribute('aria-activedescendant', `rrow-${cursorIndex}`)
   }
+}
+
+function moveRetryCursor(delta) {
+  const summaries = [...$('#retryView').querySelectorAll('[data-retry-summary]')]
+  if (summaries.length === 0) return
+  retryCursor = clamp(retryCursor + delta, 0, summaries.length - 1)
+  summaries[retryCursor].focus()
+  summaries[retryCursor].scrollIntoView({ block: 'nearest' })
 }
 
 // ── 时间轴（静态层缓存 + 每帧只画播放头） ─────────────────────────────────
@@ -2617,7 +2796,35 @@ function bindEvents() {
       x.classList.toggle('on', on)
       x.setAttribute('aria-selected', String(on))
     })
+    $('#rlist').hidden = tab === 'retries'
+    $('#retryView').hidden = tab !== 'retries'
+    if (tab === 'retries') void refreshRetries(true)
     mark('list')
+  })
+  $('#retryView').addEventListener('keydown', (e) => {
+    if (e.target.matches('[data-retry-summary]') && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+      e.preventDefault()
+      retryCursor = Number(e.target.dataset.retrySummary)
+      moveRetryCursor(e.code === 'ArrowDown' ? 1 : -1)
+    }
+  })
+  $('#retryView').addEventListener('click', (e) => {
+    const refresh = e.target.closest('[data-retry-refresh]')
+    if (refresh) {
+      void refreshRetries(true)
+      return
+    }
+    const jump = e.target.closest('[data-retry-phase]')
+    if (jump) {
+      e.preventDefault()
+      void jumpRetryEvidence(Number(jump.dataset.retryIndex), jump.dataset.retryPhase, jump)
+      return
+    }
+    const open = e.target.closest('[data-retry-open]')
+    if (open) {
+      e.preventDefault()
+      openRetryEvidence(Number(open.dataset.retryOpen), open)
+    }
   })
   const searchInput = $('#search')
   const searchClear = $('#searchClear')
@@ -2809,9 +3016,9 @@ function bindEvents() {
     if (e.code === 'Space') { e.preventDefault(); $('#btnPlay').click() }
     else if (e.code === 'ArrowRight') { setPlaying(false); void seek(currentT + (e.shiftKey ? 5000 : 1000)) }
     else if (e.code === 'ArrowLeft') { setPlaying(false); void seek(currentT - (e.shiftKey ? 5000 : 1000)) }
-    else if (e.code === 'ArrowDown') { e.preventDefault(); moveCursor(1) }
-    else if (e.code === 'ArrowUp') { e.preventDefault(); moveCursor(-1) }
-    else if (e.code === 'Enter' && cursorIndex >= 0) onRowActivate(cursorIndex)
+    else if (e.code === 'ArrowDown') { e.preventDefault(); tab === 'retries' ? moveRetryCursor(1) : moveCursor(1) }
+    else if (e.code === 'ArrowUp') { e.preventDefault(); tab === 'retries' ? moveRetryCursor(-1) : moveCursor(-1) }
+    else if (e.code === 'Enter' && tab !== 'retries' && cursorIndex >= 0) onRowActivate(cursorIndex)
     else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(currentT, 0.6) }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(currentT, 1.7) }
     else if (e.key === '0') { e.preventDefault(); resetView() }
@@ -2859,6 +3066,8 @@ window.__bb = {
   get longTasks() { return window.__longTasks || [] },
   get wfTool() { return wfTool },
   get failureNavigation() { return failureNav.state },
+  get retries() { return retryResponse },
+  refreshRetries: (force = true) => refreshRetries(force),
   get drawerData() { return drawerData },
   get playing() { return playing },
   get following() { return following },
