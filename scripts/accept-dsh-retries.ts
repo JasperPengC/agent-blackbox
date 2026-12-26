@@ -1,8 +1,10 @@
+import { createServer } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { dshAdapter } from '../src/adapters/dsh.ts'
 import { buildIndex } from '../src/projector.ts'
 import { queryRetries, type RetryRecord } from '../src/retry-diagnostics.ts'
+import { createRouter } from '../src/server.ts'
 import { decodeSessionWithDiagnostics } from '../src/session-source.ts'
 import { defaultRoots, discoverAll, type SourceSession } from '../src/sources.ts'
 import { readAllFrames } from '../src/live.ts'
@@ -32,6 +34,23 @@ type NativeGroup = {
 }
 
 const OUTPUT = resolve('docs/acceptance/dsh-retry-diagnostics/local-sessions.json')
+const DIFFERENCE_CHECKS = [
+  'record_count', 'record_key_or_duplicate', 'scheduled_source_seq', 'started_source_seq',
+  'retry_fields', 'status', 'activity_source_seq', 'activity_type', 'adapter_count.scheduled',
+  'adapter_count.started', 'adapter_count.attempt', 'adapter_count.message', 'combined_record_count',
+] as const
+const ISSUE_COUNTERS = [
+  'source.invalid_json', 'source.non_object_json', 'source.duplicate_seq',
+  'oracle.incomplete_key', 'oracle.ambiguous_groups', 'oracle.started_only_groups',
+  'adapter.retry_source_unmatched', 'adapter.activity_source_unmatched', 'adapter.missing_source_seq',
+  'product.incomplete_key', 'parent_merge.decode_error', 'parent_merge.evidence_not_retained',
+  'parent_merge.missing_session', 'parent_merge.cross_session_evidence',
+  'real_http.no_candidate', 'real_http.decode_error', 'real_http.listen_error',
+  'real_http.status_error', 'real_http.metadata_error', 'real_http.request_error',
+] as const
+const REAL_HTTP_DIFFERENCE_CHECKS = [
+  'record_count', 'record_key', 'status', 'scheduled_source_seq', 'started_source_seq', 'activity_evidence',
+] as const
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const validInt = (value: unknown): value is number =>
@@ -64,6 +83,10 @@ function sourceEvidence(session: string, row: RawRow): SourceEvidence | undefine
   if (typeof data['retryId'] === 'string' && data['retryId'] !== '') evidence.retryId = data['retryId']
   if (validInt(data['retry'])) evidence.retry = data['retry']
   return evidence
+}
+
+function rawEvidenceKey(session: string, type: string, seq: number): string {
+  return JSON.stringify([session, type, seq])
 }
 
 function addToMap<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -147,6 +170,7 @@ function analyzeSession(session: SourceSession, metrics: Record<string, number>)
   })
   const groups = new Map<string, NativeGroup>()
   const rawSeqKeys = new Set<string>()
+  const rawSeqs = new Set<number>()
 
   for (const line of lines) {
     let parsed: unknown
@@ -204,8 +228,9 @@ function analyzeSession(session: SourceSession, metrics: Record<string, number>)
     if (type === 'subagent/catalog') bump(metrics, 'source.subagent_catalogs')
     if (validInt(row['seq'])) {
       const sourceKey = JSON.stringify([String(type ?? ''), row['seq']])
-      if (rawSeqKeys.has(sourceKey)) bump(metrics, 'source.duplicate_seq')
       rawSeqKeys.add(sourceKey)
+      if (rawSeqs.has(row['seq'])) bump(metrics, 'source.duplicate_seq')
+      rawSeqs.add(row['seq'])
     }
     adapter.onLine(line)
   }
@@ -297,7 +322,10 @@ function verifyQuery(groups: Map<string, NativeGroup>, index: ReturnType<typeof 
     if (record.scheduled?.sourceSeq !== scheduled?.sourceSeq) bump(metrics, 'difference.scheduled_source_seq')
     if (record.started?.sourceSeq !== started?.sourceSeq) bump(metrics, 'difference.started_source_seq')
     if (record.scheduled) {
-      const rawRow = group.scheduled.length === 1 ? rawRowForEvidence.get(`${group.session}:${record.scheduled.sourceSeq}`) : undefined
+      const rawRow = group.scheduled.length === 1
+        && validInt(record.scheduled.sourceSeq)
+        ? rawRowForEvidence.get(rawEvidenceKey(group.session, 'llm/retry', record.scheduled.sourceSeq))
+        : undefined
       if (rawRow && countRecordFieldMismatch(rawRow, record) > 0) bump(metrics, 'difference.retry_fields')
     }
     let expectedStatus: RetryRecord['status'] = 'incomplete'
@@ -327,17 +355,24 @@ function verifyMergedParent(session: SourceSession, metrics: Record<string, numb
   const mergedIndex = buildIndex(decoded.events, { run: session.sessionId, file: session.sessionId })
   const result = queryRetries(mergedIndex.agg.retries)
   for (const record of result.records) {
-    const entries: Array<[RetryRecord['scheduled'], 'llm/retry' | 'llm/retry-started']> = [
-      [record.scheduled, 'llm/retry'],
-      [record.started, 'llm/retry-started'],
+    const entries: Array<[RetryRecord['scheduled'] | RetryRecord['activity'], 'llm.retry' | 'llm.activity', string?]> = [
+      [record.scheduled, 'llm.retry', 'llm/retry'],
+      [record.started, 'llm.retry', 'llm/retry-started'],
+      [record.activity, 'llm.activity'],
     ]
-    for (const [evidence, expectedType] of entries) {
+    for (const [evidence, expectedKind, expectedType] of entries) {
       if (!evidence) continue
+      bump(metrics, 'parent_merge.evidence_checked')
+      if (expectedKind === 'llm.activity') bump(metrics, 'parent_merge.activity_evidence')
+      if (!validInt(evidence.sourceSeq)) {
+        bump(metrics, 'parent_merge.evidence_not_retained')
+        continue
+      }
       const matchingEvent = decoded.events.find((event) =>
-        event.kind === 'llm.retry' && event.seq === evidence.seq,
+        event.kind === expectedKind && event.seq === evidence.seq,
       )
       const source = matchingEvent && isObject(matchingEvent.data['source']) ? matchingEvent.data['source'] : {}
-      if (!matchingEvent || source['type'] !== expectedType || source['seq'] !== evidence.sourceSeq) {
+      if (!matchingEvent || source['type'] !== (expectedType ?? evidence.type) || source['seq'] !== evidence.sourceSeq) {
         bump(metrics, 'parent_merge.evidence_not_retained')
       }
       const sourceSession = matchingEvent?.session
@@ -345,23 +380,110 @@ function verifyMergedParent(session: SourceSession, metrics: Record<string, numb
         bump(metrics, 'parent_merge.missing_session')
         continue
       }
-      const known = rawRowForEvidence.get(`${sourceSession}:${evidence.sourceSeq}`)
-      if (!known || known['type'] !== expectedType) bump(metrics, 'parent_merge.cross_session_evidence')
+      const known = rawRowForEvidence.get(rawEvidenceKey(sourceSession, expectedType ?? evidence.type, evidence.sourceSeq))
+      if (sourceSession !== record.session || !known) bump(metrics, 'parent_merge.cross_session_evidence')
     }
   }
   bump(metrics, 'parent_merge.records', result.records.length)
+}
+
+async function verifyRealHttp(
+  sessions: SourceSession[],
+  perSession: Map<string, ReturnType<typeof analyzeSession>>,
+  metrics: Record<string, number>,
+): Promise<void> {
+  const candidate = sessions
+    .map((session) => ({ session, analysis: perSession.get(session.sessionId)! }))
+    .filter(({ analysis }) =>
+      analysis.groups.size > 0 && analysis.groups.size <= 500 &&
+      !analysis.rawRows.some((row) => row['type'] === 'subagent/catalog') &&
+      queryRetries(analysis.index.agg.retries).records.some((record) => record.status === 'activity_observed'),
+    )
+    .sort((left, right) => left.analysis.groups.size - right.analysis.groups.size)[0]
+  if (!candidate) {
+    bump(metrics, 'real_http.no_candidate')
+    return
+  }
+
+  let expectedIndex: ReturnType<typeof buildIndex>
+  try {
+    const decoded = decodeSessionWithDiagnostics(candidate.session, true)
+    expectedIndex = buildIndex(decoded.events, { run: candidate.session.sessionId, file: candidate.session.sessionId })
+  } catch {
+    bump(metrics, 'real_http.decode_error')
+    return
+  }
+  const expected = queryRetries(expectedIndex.agg.retries, { at: expectedIndex.duration, limit: 500 })
+  bump(metrics, 'real_http.expected_records', expected.records.length)
+
+  const router = createRouter({ file: candidate.session.file })
+  const server = createServer(router.handle)
+  await new Promise<void>((resolveListen, rejectListen) => {
+    server.once('error', rejectListen)
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    server.close()
+    bump(metrics, 'real_http.listen_error')
+    return
+  }
+
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/retries?full=1&limit=500`, {
+      signal: AbortSignal.timeout(120_000),
+    })
+    bump(metrics, response.status === 200 ? 'real_http.status_200' : 'real_http.status_error')
+    if (response.status !== 200) return
+    const payload = await response.json() as {
+      total?: number
+      records?: RetryRecord[]
+      coverage?: string
+      loading?: boolean
+    }
+    const records = payload.records ?? []
+    bump(metrics, payload.coverage === 'full' && payload.loading === false ? 'real_http.full_ready' : 'real_http.metadata_error')
+    bump(metrics, 'real_http.returned_records', records.length)
+    bump(metrics, 'real_http.activity_observed', records.filter((record) => record.status === 'activity_observed').length)
+    if (payload.total !== expected.total || records.length !== expected.records.length) {
+      bump(metrics, 'real_http.difference.record_count')
+    }
+    const expectedByKey = new Map(expected.records.map((record) => [JSON.stringify([
+      record.session, record.retryId, record.turn, record.step, record.retry,
+    ]), record]))
+    for (const record of records) {
+      const key = JSON.stringify([record.session, record.retryId, record.turn, record.step, record.retry])
+      const known = expectedByKey.get(key)
+      if (!known) {
+        bump(metrics, 'real_http.difference.record_key')
+        continue
+      }
+      if (record.status !== known.status) bump(metrics, 'real_http.difference.status')
+      if (record.scheduled?.sourceSeq !== known.scheduled?.sourceSeq) bump(metrics, 'real_http.difference.scheduled_source_seq')
+      if (record.started?.sourceSeq !== known.started?.sourceSeq) bump(metrics, 'real_http.difference.started_source_seq')
+      if (record.activity?.sourceSeq !== known.activity?.sourceSeq || record.activity?.type !== known.activity?.type) {
+        bump(metrics, 'real_http.difference.activity_evidence')
+      }
+    }
+  } catch {
+    bump(metrics, 'real_http.request_error')
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+  }
 }
 
 function sortedMetrics(input: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries(input).sort(([left], [right]) => left.localeCompare(right)))
 }
 
-function run(): void {
-  const metrics: Record<string, number> = {
-    'source.invalid_json': 0,
-    'source.duplicate_seq': 0,
-    'oracle.incomplete_key': 0,
-  }
+async function run(): Promise<void> {
+  const issueKeys = [
+    ...ISSUE_COUNTERS,
+    ...DIFFERENCE_CHECKS.flatMap((name) => [`difference.${name}`, `combined.difference.${name}`]),
+    ...REAL_HTTP_DIFFERENCE_CHECKS.map((name) => `real_http.difference.${name}`),
+  ]
+  const metrics: Record<string, number> = Object.fromEntries(issueKeys.map((key) => [key, 0]))
   const sessions = discoverAll(defaultRoots()).filter((session) => session.runtime === 'dsh')
   bump(metrics, 'source.sessions', sessions.length)
   const perSession = new Map<string, ReturnType<typeof analyzeSession>>()
@@ -375,8 +497,8 @@ function run(): void {
     for (const row of analysis.rawRows) {
       const evidence = sourceEvidence(session.sessionId, row)
       if (evidence) {
-        rawRowForEvidence.set(`${session.sessionId}:${evidence.sourceSeq}`, row)
-        rawRowForEvidence.set(`session-${session.sessionId}:${evidence.sourceSeq}`, row)
+        rawRowForEvidence.set(rawEvidenceKey(session.sessionId, evidence.type, evidence.sourceSeq), row)
+        rawRowForEvidence.set(rawEvidenceKey(`session-${session.sessionId}`, evidence.type, evidence.sourceSeq), row)
       }
     }
     perSession.set(session.sessionId, analysis)
@@ -415,21 +537,29 @@ function run(): void {
     const analysis = perSession.get(session.sessionId)!
     if (analysis.rawRows.some((row) => row['type'] === 'subagent/catalog')) verifyMergedParent(session, metrics)
   }
+  await verifyRealHttp(sessions, perSession, metrics)
+
+  const sorted = sortedMetrics(metrics)
+  const issueNames = new Set<string>([
+    ...ISSUE_COUNTERS,
+    ...DIFFERENCE_CHECKS.flatMap((name) => [`difference.${name}`, `combined.difference.${name}`]),
+    ...REAL_HTTP_DIFFERENCE_CHECKS.map((name) => `real_http.difference.${name}`),
+  ])
+  const issues = Object.fromEntries(Object.entries(sorted).filter(([key, value]) => issueNames.has(key) && value !== 0))
 
   const report = {
     scope: 'default DSH session roots; source files read only',
-    metrics: sortedMetrics(metrics),
+    metrics: sorted,
     queryTimingMs,
-    issues: Object.fromEntries(Object.entries(sortedMetrics(metrics)).filter(([key, value]) => key.startsWith('difference.') || key.endsWith('.error') || key.endsWith('.unmatched') || key.startsWith('parent_merge.cross_') || key.startsWith('parent_merge.evidence_') || key.startsWith('parent_merge.missing_')).map(([key, value]) => [key, value])),
+    issues,
   }
   mkdirSync(dirname(OUTPUT), { recursive: true })
   writeFileSync(OUTPUT, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  if (Object.keys(issues).length > 0) process.exitCode = 1
 }
 
-try {
-  run()
-} catch {
+void run().catch(() => {
   process.stderr.write('DSH acceptance failed in an unclassified stage. No source details were retained.\n')
   process.exitCode = 1
-}
+})

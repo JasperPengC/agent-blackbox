@@ -32,6 +32,9 @@ reproduction commands and evidence. The DSH plugin releases from its own reposit
   results; first/previous/next failure navigation opens the matching event details
 - Parse diagnostics distinguish discarded lines, salvaged raw events and truncation,
   with an explicit full-file or tail-window reading scope
+- DSH retry diagnostics show model-request scheduling, start, recorded failure evidence
+  and subsequent model activity, with links to each source event; later activity does
+  not mean the task succeeded
 
 **Analysis**
 - Session overview: events, duration, tool success rate, tokens, cost ranking
@@ -121,7 +124,9 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # result states and parse
   unsafe or non-integer/negative sequences, and next/previous without `seq` return 400.
   The endpoint accepts the same `file` / `full=1` parameters as `/api/meta`; clients
   do not need to download every event payload.
-- The event envelope remains schema v1 with **17 event kinds**. NDJSON query `seq`
+- The event envelope remains schema v1 with **19 event kinds**. DSH retry phases retain
+  their source sequence, turn and step; missing or ambiguous evidence is identified.
+  NDJSON query `seq`
   values are consecutive safe integers starting at 0, assigned in file admission order.
   Cold reads and live appends agree; source sequence values and gaps do not affect them.
   Blank, discarded and incomplete lines do not consume a sequence. When query `seq`
@@ -153,7 +158,7 @@ The plugin is developed and released from
 
 - **Event sourcing**: state at any time is a fold over the prefix of events;
   checkpoints make seeking independent of the event count
-- **Adapters**: DSH / Claude Code / Codex / ACP / NDJSON → one event model (17 kinds)
+- **Adapters**: DSH / Claude Code / Codex / ACP / NDJSON → one event model (19 kinds)
 - **Indexing**: checkpoint at intervals and cache on disk; NDJSON appends incrementally,
   native session changes trigger decoding and index rebuilding; HTTP API plus a plain-JS renderer
 

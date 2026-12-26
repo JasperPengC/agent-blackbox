@@ -35,6 +35,7 @@ import {
   type Index,
   type UsagePoint,
 } from './projector.ts'
+import { queryRetries, type RetryQuery } from './retry-diagnostics.ts'
 import { buildStatsReport, fmtDur } from './report.ts'
 import { compareAsync, overviewSnapshot, warmOverview } from './overview-async.ts'
 import {
@@ -245,8 +246,11 @@ function normalizeBase(base: string | undefined): string {
  * 宿主自己的 webServer，`startServer` 则是把这些路由挂在根路径上跑一个本地端口。
  * 两种形态共用同一份实现 —— 不用维护两套 API。
  */
-export function createRouter(opts: RouterOptions): Router {
-  const primary = openSessionSource(opts.file, opts.follow === true)
+export function createRouter(
+  opts: RouterOptions,
+  openSource: typeof openSessionSource = openSessionSource,
+): Router {
+  const primary = openSource(opts.file, opts.follow === true)
   const sources = new Map<string, EventSource>([[opts.file, primary]])
   // 后台预热默认会话：第一次打开面板时索引已经建好（大会话冷启动要 1s+）
   setTimeout(() => {
@@ -349,7 +353,7 @@ export function createRouter(opts: RouterOptions): Router {
     if (key === opts.file) return primary
     const hit = sources.get(key)
     if (hit) return hit
-    const made = openSessionSource(file, opts.follow === true, full ? { full: true } : {})
+    const made = openSource(file, opts.follow === true, full ? { full: true } : {})
     sources.set(key, made)
     return made
   }
@@ -595,6 +599,58 @@ export function createRouter(opts: RouterOptions): Router {
             loading: source.loading,
             extended: ix.extended,
             diagnostics: source.diagnostics,
+          })
+          return
+        }
+        case '/api/retries': {
+          const rawAt = url.searchParams.get('at')
+          const rawLimit = url.searchParams.get('limit')
+          const rawSession = url.searchParams.get('session')
+          const at = rawAt === null ? undefined : Number(rawAt)
+          const limit = rawLimit === null ? 100 : Number(rawLimit)
+          const validAt = rawAt === null || (/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(rawAt) && Number.isFinite(at) && at! >= 0)
+          const validLimit = rawLimit === null || (/^\d+$/.test(rawLimit) && Number.isSafeInteger(limit) && limit >= 1 && limit <= 500)
+          if (!validAt || !validLimit || (rawSession !== null && rawSession.length === 0)) {
+            json(res, { error: 'invalid at, limit or session' }, 400)
+            return
+          }
+          if (source.loading && source.whenReady) {
+            void source.whenReady()
+              .then(() => {
+                if ((source as EventSource & { error?: string }).error !== undefined) {
+                  json(res, { error: 'failed to load retries' }, 500)
+                  return
+                }
+                const readyIx = source.reload()
+                const query: RetryQuery = {
+                  at: at ?? readyIx.duration,
+                  limit,
+                  ...(rawSession !== null ? { session: rawSession } : {}),
+                }
+                json(res, {
+                  ...queryRetries(readyIx.agg.retries, query),
+                  coverage: source.partial === true ? 'tail' : 'full',
+                  loading: false,
+                  notice: source.partial === true
+                    ? '仅检查当前读取的会话尾部；更早的重试记录可能未加载。'
+                    : '只展示当前已捕获记录中的 DSH 重试证据；后续活动不代表任务成功。',
+                })
+              })
+              .catch(() => json(res, { error: 'failed to load retries' }, 500))
+            return
+          }
+          const query: RetryQuery = {
+            at: at ?? ix.duration,
+            limit,
+            ...(rawSession !== null ? { session: rawSession } : {}),
+          }
+          json(res, {
+            ...queryRetries(ix.agg.retries, query),
+            coverage: source.partial === true ? 'tail' : 'full',
+            loading: false,
+            notice: source.partial === true
+              ? '仅检查当前读取的会话尾部；更早的重试记录可能未加载。'
+              : '只展示当前已捕获记录中的 DSH 重试证据；后续活动不代表任务成功。',
           })
           return
         }

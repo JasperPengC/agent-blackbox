@@ -25,6 +25,7 @@ AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会�
 - 回放时事件与工具随播放头逐步揭示，不会一次性铺满整窗
 - 工具成功 / 失败 / 未知与等待结果分别计数；首次、上一个、下一个失败直接打开事件详情
 - 解析诊断展示丢弃行、降级保留、raw 与截断事件，以及完整文件 / 尾部窗口的读取范围
+- DSH 重试诊断列出模型请求的调度、启动、失败依据与随后观察到的模型活动，可定位每条源日志；后续活动不等于任务成功
 
 **分析**
 - 会话总览：事件、时长、工具成功率、token、成本排行
@@ -101,7 +102,7 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析�
   `direction=next&seq=4` 与 `direction=previous&seq=5` 严格按序号前后查找；
   无目标时 `index` / `event` 为 `null`。非法方向、不符合安全非负整数要求的 `seq` 或前后导航缺少
   `seq` 返回 400。支持与 `/api/meta` 相同的 `file` / `full=1` 会话参数，无需下载全部 payload。
-- 事件 envelope 仍为 schema v1，共 **17 种事件**。NDJSON 查询的 `seq` 按文件接纳顺序
+- 事件 envelope 仍为 schema v1，共 **19 种事件**。DSH 重试阶段保留原生序号、turn 与 step，缺失或歧义证据明确标出。NDJSON 查询的 `seq` 按文件接纳顺序
   从 0 连续分配安全整数，冷读与实时追加一致，源序号的大小或间隔不影响查询序号。
   空行、丢弃行和未完成的半行不占序号；查询 `seq` 与源值不同时，可选 `sourceSeq`
   保留源序号，降级原行没有有效源序号时为 `null`。原始文件保持只读。
@@ -129,7 +130,7 @@ dshmarket 目录同样有收录：
 ## 实现
 
 - **事件溯源**：任意时刻状态 = 对前缀事件的 fold；检查点让 seek 与事件总数无关
-- **适配器**：DSH / Claude Code / Codex / ACP / NDJSON → 统一事件模型（17 种事件）
+- **适配器**：DSH / Claude Code / Codex / ACP / NDJSON → 统一事件模型（19 种事件）
 - **索引**：按间隔建检查点、落盘缓存；NDJSON 增量追加，原生会话变化后重新解码建索引；HTTP API + 原生 JS 渲染
 
 ## 性能
