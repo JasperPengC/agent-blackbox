@@ -33,8 +33,11 @@ import { emptyStateMessage, listNeedsRebuild } from './list-state.js'
 import { createFailureNavigation } from './failure-navigation.js'
 import {
   retryActivityLabel,
+  retryContextFields,
   retryCoverageText,
+  retryMatchesQuery,
   retryRecordSummary,
+  retryRecordTitle,
   retryStateText,
   retryStatusAt,
   retryStatusLabel,
@@ -2137,15 +2140,13 @@ function renderRetryList() {
   const el = $('#retryView')
   if (!el || tab !== 'retries' || !dataReady) return
   el.setAttribute('aria-busy', String(retryResponse.loading))
-  const query = search.trim().toLowerCase()
+  const query = search.trim()
   const candidates = retryResponse.records.filter((record) => {
     const evidence = visibleRetryEvidence(record, currentT)
     return evidence.scheduled || evidence.started || evidence.activity
   })
   retryVisibleRows = candidates.filter((record) => {
-    if (!query) return true
-    const failure = record.failure?.message ?? record.failure?.code ?? record.failure?.status ?? ''
-    return [record.retryId, record.provider, failure].some((value) => String(value ?? '').toLowerCase().includes(query))
+    return retryMatchesQuery(record, query, currentT)
   })
   let message = retryStateText(retryResponse, retryError, Boolean(query))
   if (!retryError && !query && retryResponse.records.length > 0 && candidates.length === 0) {
@@ -2170,14 +2171,16 @@ function renderRetryList() {
       ['started', '启动', evidence.started],
       ['activity', '后续活动', evidence.activity],
     ].map(([phase, label, item]) => item
-      ? `<div class="retry-evidence"><span class="retry-evidence-label">${label}</span><span>API seq ${item.seq} · ${fmtT1(item.t)} · 源 seq ${item.sourceSeq === undefined ? '未知' : item.sourceSeq}${phase === 'activity' ? ` · ${esc(retryActivityLabel(item.activity))}` : ''}</span><button class="pill-btn" data-retry-phase="${phase}" data-retry-index="${index}">跳到${label}</button></div>`
+      ? `<div class="retry-evidence"><span class="retry-evidence-label">${label}</span><span>Blackbox 序号 ${item.seq} · 时间 ${fmtT1(item.t)} · DSH 源序号 ${item.sourceSeq === undefined ? '未知' : item.sourceSeq}${phase === 'activity' ? ` · ${esc(retryActivityLabel(item.activity))}` : ''}</span><button class="pill-btn" data-retry-phase="${phase}" data-retry-index="${index}">跳到${label}</button></div>`
       : `<div class="retry-evidence retry-unseen"><span class="retry-evidence-label">${label}</span><span>尚未观察到</span></div>`).join('')
     const issues = record.issues.length ? `<div class="retry-issues">${record.issues.map((issue) => esc(issue)).join(' · ')}</div>` : ''
+    const context = retryContextFields(record).map(({ label, value }) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')
     return `<details class="retry-card" role="listitem" data-retry-index="${index}" ${retryExpanded.has(record.id) ? 'open' : ''}>
-      <summary data-retry-summary="${index}" tabindex="0"><span class="retry-time">${fmtT1(first.t)}</span><span class="retry-card-title">${summary.retryId}</span><span class="retry-status">${esc(status)}</span></summary>
-      <div class="retry-card-body"><div class="retry-facts"><span>${summary.retry} · ${summary.maxRetries}</span><span>${summary.provider}</span><span>等待 ${summary.delay}</span><span>${summary.session} · ${summary.agent} · ${summary.turn} · ${summary.step}</span></div>
+      <summary data-retry-summary="${index}" tabindex="0"><span class="retry-time">${fmtT1(first.t)}</span><span class="retry-card-title" title="${retryRecordTitle(record)}">${retryRecordTitle(record)}</span><span class="retry-status">${esc(status)}</span></summary>
+      <div class="retry-card-body"><div class="retry-facts"><span>等待 ${summary.delay}</span><span>模式：${summary.mode}</span><span class="retry-policy" title="${summary.policyKey}">策略：${summary.policyKey}</span></div>
+        <dl class="retry-context" aria-label="重试上下文">${context}</dl>
         <div class="retry-failure"><b>失败记录</b><span>${summary.failure}</span></div>${issues}<div class="retry-stages">${stages}</div>
-        <button class="pill-btn retry-open" data-retry-open="${index}">打开证据详情</button>
+        <button class="pill-btn retry-open" data-retry-open="${index}">查看诊断详情</button>
       </div></details>`
   }).join('')
   el.innerHTML = rows

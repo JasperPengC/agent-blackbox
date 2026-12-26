@@ -62,11 +62,20 @@
 - [x] 运行 `node scripts/accept-dsh-retries.ts` 扫描本机 DSH；真实单会话通过产品 HTTP 路由核对；任何错误确定关联必须复现、补失败测试、修复后复验。
 - [x] 合成 fixture 启动本地 UI，用 Chrome 验证重试页签、搜索、详情三阶段跳转、回放、主题、窄屏、无证据/尾部提示；截图只含合成内容。
 - [x] 准备独立审查 diff，审查者分别给出 spec compliance 和 code quality 结论；无阻断问题，补足父子 session 归属校验和 `/api/retries` tail coverage 回归。
-- [x] 最后代码变化后运行 `npm test`（202/202）、`npm run typecheck`、`npm run build`、`npm run plugin:pack`（621 KB）；四项均退出 0，`git diff --check` 通过。
-- [ ] 创建本地提交并确认工作树干净；验证完整后更新持续目标状态。
+- [x] 最后代码变化后运行 `npm test`（205/205）、`npm run typecheck`、`npm run build`、`npm run plugin:pack`（623 KB）；四项均退出 0，`git diff --check` 通过。
+- [x] 创建本地提交并确认工作树干净；验证完整后更新持续目标状态。核心验收提交为 `ecc7aeb`；本次 UI/UX 迭代已通过完整回归并纳入本地提交，本批未向远端推送或发布。
 
 ## 执行记录
 
 2026-12-08：用户已授权持续本地实现和真实验收；直接按上述任务分工推进。工作分支 `feat/dsh-retry-diagnostics`，基线 `564ed73`。会话日志只读。运行过程发现的问题与证据统一记录至 acceptance.md。
 
 2026-12-26：最终复验扩展了原生 source seq 唯一性检查、逐条父子 session 归属检查和真实会话 HTTP 对照；99 个会话的 oracle、适配器、索引及真实 HTTP 结果差异为 0。补充 `/api/retries` tail coverage 回归，API 失败状态夹具改为路由边界注入，时间参数允许标准小数与指数格式。独立 spec compliance 与 code quality 审查无阻断问题；最终门禁结果记录于 acceptance.md。
+
+### UI/UX 迭代
+
+- [x] 根据真实 DSH 操作走查修正重试卡片标题、上下文字段名、序号用语、搜索范围和原始事件按钮文案；补纯视图回归，并按用户截图修复 KPI 面板窄屏宽度适配。
+- [x] 运行重试视图测试和完整回归；本地插件重载后确认 DSH 恢复并显示最新面板；更新 acceptance.md，完成独立审查并本地提交。
+
+2026-12-26：真实 DSH 走查确认当前 54 条记录的首屏标题以 UUID 为主，详情上下文没有字段标签，“打开证据详情”实际展示原始事件 JSON；代码确认搜索仅覆盖 retryId/provider/failure。按 spec 新增可扫读主标题、带标签上下文、明确双序号、按次数/状态/上下文搜索及“查看原始事件”文案。
+
+2026-12-26：按用户截图走查 KPI 区，修复 <=760px 横向滚动卡片导致第二列裁切，并将桌面 rail 改成 clamp 宽度；Chrome 覆盖 1920 至 390px 视口且无卡片越界。DSH 强制重载后出现空白宿主，通过应用内“退出并重启”恢复，重新打开当前 worktree 的开发链接并显示最新本地面板。

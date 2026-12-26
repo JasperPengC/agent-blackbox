@@ -47,12 +47,17 @@ export function retryRecordSummary(record: RetryRecord): {
   step: string
   session: string
   agent: string
+  mode: string
+  policyKey: string
 }
+export function retryRecordTitle(record: RetryRecord): string
+export function retryContextFields(record: RetryRecord): Array<{ label: string; value: string }>
 export function visibleRetryEvidence(record: RetryRecord, at: number): {
   scheduled?: RetryEvidence
   started?: RetryEvidence
   activity?: RetryActivityEvidence
 }
 export function retryStatusAt(record: RetryRecord, at: number): RetryStatus
+export function retryMatchesQuery(record: RetryRecord, query: string, at: number): boolean
 export function retryStateText(response: RetryResponse, error?: string, filtered?: boolean): string
 export function retryCoverageText(response: RetryResponse): string

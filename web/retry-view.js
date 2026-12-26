@@ -10,6 +10,7 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 })[character])
 
 const unknown = (value) => value === undefined || value === null || value === ''
+const formatDelay = (value) => `${Number(Number(value).toFixed(1))}ms`
 
 export function retryStatusLabel(status) {
   return STATUS_LABELS[status] ?? '诊断阶段未知'
@@ -28,13 +29,36 @@ export function retryRecordSummary(record) {
     retry: unknown(record.retry) ? '未知次数' : `第 ${escapeHtml(record.retry)} 次`,
     maxRetries: unknown(record.maxRetries) ? '未知上限' : `共 ${escapeHtml(record.maxRetries)} 次`,
     provider: unknown(record.provider) ? '未知 provider' : escapeHtml(record.provider),
-    delay: unknown(record.delayMs) ? '未知等待时间' : `${escapeHtml(record.delayMs)}ms`,
+    delay: unknown(record.delayMs) ? '未知等待时间' : formatDelay(record.delayMs),
     failure: unknown(failure) ? '未知失败信息' : escapeHtml(failure),
     turn: unknown(record.turn) ? '未知 turn' : escapeHtml(record.turn),
     step: unknown(record.step) ? '未知 step' : escapeHtml(record.step),
     session: unknown(record.session) ? '未知 session' : escapeHtml(record.session),
     agent: unknown(record.agent) ? '未知 agent' : escapeHtml(record.agent),
+    mode: unknown(record.mode) ? '未知模式' : escapeHtml(record.mode),
+    policyKey: unknown(record.policyKey) ? '未知策略' : escapeHtml(record.policyKey),
   }
+}
+
+export function retryRecordTitle(record) {
+  const count = unknown(record.retry)
+    ? '重试次数未知'
+    : unknown(record.maxRetries)
+      ? `第 ${escapeHtml(record.retry)} 次重试`
+      : `第 ${escapeHtml(record.retry)}/${escapeHtml(record.maxRetries)} 次重试`
+  const provider = unknown(record.provider) ? '未知 provider' : escapeHtml(record.provider)
+  return `${count} · ${provider}`
+}
+
+export function retryContextFields(record) {
+  const summary = retryRecordSummary(record)
+  return [
+    { label: '重试 ID', value: summary.retryId },
+    { label: '会话', value: summary.session },
+    { label: 'Agent', value: summary.agent },
+    { label: 'Turn', value: summary.turn },
+    { label: 'Step', value: summary.step },
+  ]
 }
 
 /** 给 UI 二次设防：API 负责 at 查询，证据行仍按回放头过滤。 */
@@ -56,6 +80,21 @@ export function retryStatusAt(record, at) {
   if (visible.started) return 'started'
   if (visible.scheduled) return 'scheduled'
   return 'incomplete'
+}
+
+export function retryMatchesQuery(record, query, at) {
+  const needle = String(query ?? '').trim().toLocaleLowerCase()
+  if (!needle) return true
+  const failure = record.failure?.message ?? record.failure?.code ?? record.failure?.status ?? ''
+  const context = retryContextFields(record).flatMap(({ label, value }) => [label, `${label} ${value}`])
+  const status = retryStatusAt(record, at)
+  const fields = [
+    retryRecordTitle(record), record.id, record.retryId, record.retry, record.maxRetries,
+    record.provider, record.delayMs, failure, record.mode, record.policyKey,
+    record.session, record.agent, record.turn, record.step,
+    status, retryStatusLabel(status), ...context, ...record.issues,
+  ]
+  return fields.some((value) => String(value ?? '').toLocaleLowerCase().includes(needle))
 }
 
 export function retryStateText(response, error, filtered = false) {
