@@ -581,7 +581,8 @@ function showOnboard(force = false) {
   if (!el) return
   // 截图 / 自动化 / 教学场景可以关掉：?onboard=off
   try {
-    if (new URLSearchParams(location.search).get('onboard') === 'off' && !force) return
+    const params = new URLSearchParams(location.search)
+    if ((params.get('onboard') === 'off' || params.has('seq')) && !force) return
   } catch {
     /* ignore */
   }
@@ -842,8 +843,20 @@ async function init() {
     await loadStatic()
     mark_('load-static-end')
     const params = new URLSearchParams(location.search)
+    const deepSeqValues = params.getAll('seq')
+    const deepSeq = deepSeqValues[0] ?? null
+    const validDeepSeq =
+      deepSeqValues.length === 1 &&
+      deepSeq !== null &&
+      /^(?:0|[1-9]\d*)$/.test(deepSeq) &&
+      Number.isSafeInteger(Number(deepSeq))
     const deep = params.get('t')
-    if (deep !== null && Number.isFinite(Number(deep))) {
+    if (validDeepSeq) {
+      const { event } = await api(`api/events?seq=${encodeURIComponent(deepSeq)}`)
+      following = false
+      if (event && await seek(event.t)) openDrawer(event)
+      applyWindowParams(params)
+    } else if (deep !== null && Number.isFinite(Number(deep))) {
       following = false
       await seek(Number(deep))
       applyWindowParams(params)

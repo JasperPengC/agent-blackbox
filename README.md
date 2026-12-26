@@ -112,6 +112,25 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析�
 [亮色](docs/reliability-light.png) · [窄屏暗色](docs/reliability-narrow.png) · [窄屏亮色](docs/reliability-narrow-light.png) ·
 [失败详情](docs/reliability-failure.png) · [未知成本比较](docs/reliability-compare.png)
 
+## 本地证据到回归
+
+可靠性页面会跨 DSH、Claude Code 和 Codex 的本机会话归并重复工具失败、未知结果与 DSH 重试记录问题，并显示扫描覆盖。它只报告结构化记录中的观察，不推断根因或宣称修复成功。
+
+```bash
+# 从已发现的本机会话导出脱敏分类用例（显式指定 seq，不覆盖已有文件）
+blackbox case capture --file <会话文件> --seq <Blackbox序号> --out <用例.json>
+blackbox case verify <用例.json>
+
+# 保存匿名可靠性快照并比较观察计数
+blackbox reliability snapshot --out <之前.json>
+blackbox reliability snapshot --out <当前.json>
+blackbox reliability compare --before <之前.json> --after <当前.json> --fail-on-increase
+```
+
+用例只复验 Blackbox 对保存结构事件的分类；不复制原会话正文、参数或路径，也不运行模型或上游命令。匿名快照只保留模式指纹、允许字段和 coverage，比较结果只说明记录数变化。页面在浏览器本地读取两份快照，不会上传文件内容。`--fail-on-increase` 在覆盖不可比时以退出码 2 阻断。
+
+本地实现与验收门槛见 [证据到回归验收记录](docs/acceptance/evidence-regression/acceptance.md)。
+
 ## DSH 插件
 
 [![npm](https://img.shields.io/npm/v/dsh-agent-blackbox?label=npm&color=4f7cff)](https://www.npmjs.com/package/dsh-agent-blackbox)

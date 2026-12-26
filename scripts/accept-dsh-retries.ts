@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { dshAdapter } from '../src/adapters/dsh.ts'
 import { buildIndex } from '../src/projector.ts'
 import { queryRetries, type RetryRecord } from '../src/retry-diagnostics.ts'
@@ -9,6 +9,12 @@ import { decodeSessionWithDiagnostics } from '../src/session-source.ts'
 import { defaultRoots, discoverAll, type SourceSession } from '../src/sources.ts'
 import { readAllFrames } from '../src/live.ts'
 import type { Draft, Event } from '../src/schema.ts'
+import {
+  countMergedRecordMismatches,
+  countRetryMergeMismatches,
+  expectedMergedRecord,
+  retrySourcesFromRawRows,
+} from './dsh-merge-oracle.ts'
 
 type RawRow = Record<string, unknown>
 type Phase = 'scheduled' | 'started'
@@ -45,6 +51,7 @@ const ISSUE_COUNTERS = [
   'adapter.retry_source_unmatched', 'adapter.activity_source_unmatched', 'adapter.missing_source_seq',
   'product.incomplete_key', 'parent_merge.decode_error', 'parent_merge.evidence_not_retained',
   'parent_merge.missing_session', 'parent_merge.cross_session_evidence',
+  'parent_merge.record_mismatches',
   'real_http.no_candidate', 'real_http.decode_error', 'real_http.listen_error',
   'real_http.status_error', 'real_http.metadata_error', 'real_http.request_error',
 ] as const
@@ -341,7 +348,44 @@ function verifyQuery(groups: Map<string, NativeGroup>, index: ReturnType<typeof 
 
 const rawRowForEvidence = new Map<string, RawRow>()
 
-function verifyMergedParent(session: SourceSession, metrics: Record<string, number>): void {
+function mergedChildSessions(
+  parent: SourceSession,
+  parentRows: readonly RawRow[],
+  sessions: readonly SourceSession[],
+): SourceSession[] {
+  const projectDir = resolve(dirname(dirname(parent.file)))
+  const seen = new Set<string>()
+  const selected: SourceSession[] = []
+  let merged = 0
+  for (const row of parentRows) {
+    if (row['type'] !== 'subagent/catalog') continue
+    const data = isObject(row['data']) ? row['data'] : {}
+    const childId = String(data['childId'] ?? '')
+    if (childId === '' || seen.has(childId)) continue
+    seen.add(childId)
+    if (merged >= 8) break
+    const childDir = resolve(join(projectDir, childId))
+    const child = sessions.find((candidate) => candidate.runtime === 'dsh' &&
+      candidate.project === parent.project && resolve(dirname(candidate.file)) === childDir)
+    if (!child) continue
+    try {
+      if (decodeSessionWithDiagnostics(child, true, 1).events.length === 0) continue
+    } catch {
+      continue
+    }
+    selected.push(child)
+    merged++
+  }
+  return selected
+}
+
+function verifyMergedParent(
+  session: SourceSession,
+  parentAnalysis: ReturnType<typeof analyzeSession>,
+  sessions: readonly SourceSession[],
+  perSession: ReadonlyMap<string, ReturnType<typeof analyzeSession>>,
+  metrics: Record<string, number>,
+): void {
   let decoded: ReturnType<typeof decodeSessionWithDiagnostics>
   try {
     decoded = decodeSessionWithDiagnostics(session, true)
@@ -349,11 +393,30 @@ function verifyMergedParent(session: SourceSession, metrics: Record<string, numb
     bump(metrics, 'parent_merge.decode_error')
     return
   }
+  const children = mergedChildSessions(session, parentAnalysis.rawRows, sessions)
+  const expectedRetrySources = [
+    ...retrySourcesFromRawRows(session.sessionId, session.sessionId, parentAnalysis.rawRows),
+    ...children.flatMap((child) => {
+      const analysis = perSession.get(child.sessionId)
+      return analysis ? retrySourcesFromRawRows(session.sessionId, `session-${child.sessionId}`, analysis.rawRows) : []
+    }),
+  ]
+  const missingMergedEvidence = countRetryMergeMismatches(expectedRetrySources, decoded.events)
+  if (missingMergedEvidence > 0) bump(metrics, 'parent_merge.evidence_not_retained', missingMergedEvidence)
   const retryEvents = decoded.events.filter((event) => event.kind === 'llm.retry')
-  if (retryEvents.length === 0) return
-  bump(metrics, 'parent_merge.sessions_with_retry_events')
+  if (retryEvents.length > 0) bump(metrics, 'parent_merge.sessions_with_retry_events')
   const mergedIndex = buildIndex(decoded.events, { run: session.sessionId, file: session.sessionId })
   const result = queryRetries(mergedIndex.agg.retries)
+  const expectedRecords = [
+    ...[session, ...children].flatMap((directSession) => {
+      const analysis = perSession.get(directSession.sessionId)
+      if (!analysis) return []
+      const owner = directSession === session ? session.sessionId : `session-${directSession.sessionId}`
+      return queryRetries(analysis.index.agg.retries).records.map((record) => expectedMergedRecord(record, session.sessionId, owner))
+    }),
+  ]
+  const recordMismatches = countMergedRecordMismatches(expectedRecords, result.records, decoded.events)
+  if (recordMismatches > 0) bump(metrics, 'parent_merge.record_mismatches', recordMismatches)
   for (const record of result.records) {
     const entries: Array<[RetryRecord['scheduled'] | RetryRecord['activity'], 'llm.retry' | 'llm.activity', string?]> = [
       [record.scheduled, 'llm.retry', 'llm/retry'],
@@ -535,7 +598,9 @@ async function run(): Promise<void> {
 
   for (const session of sessions) {
     const analysis = perSession.get(session.sessionId)!
-    if (analysis.rawRows.some((row) => row['type'] === 'subagent/catalog')) verifyMergedParent(session, metrics)
+    if (analysis.rawRows.some((row) => row['type'] === 'subagent/catalog')) {
+      verifyMergedParent(session, analysis, sessions, perSession, metrics)
+    }
   }
   await verifyRealHttp(sessions, perSession, metrics)
 

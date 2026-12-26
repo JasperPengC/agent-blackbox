@@ -37,6 +37,17 @@ test('DSH retry 保留有效字段与原生来源，两个 phase 不落成 raw',
   assert.equal(drafts.some((d) => d.kind === 'raw'), false)
 })
 
+test('DSH tool call/result 保留原生 sourceSeq 供逐事件可靠性 oracle 对照', () => {
+  const drafts = adapt([
+    row('tool/call', 20, { turn: 0, step: 2, callId: 'c', name: 'bash', arguments: '{}' }),
+    row('tool/result', 21, { turn: 0, step: 2, message: { toolCallId: 'c', isError: true, content: 'redacted' } }),
+  ])
+  assert.deepEqual(drafts.filter((draft) => draft.kind === 'tool.call' || draft.kind === 'tool.result').map((draft) => [draft.kind, draft.sourceSeq]), [
+    ['tool.call', 20],
+    ['tool.result', 21],
+  ])
+})
+
 test('无效 retry 字段不填默认值，source 只保留非负安全整数', () => {
   const invalid = adapt([row('llm/retry', -1, { turn: 1.5, step: Number.MAX_SAFE_INTEGER + 1, retryId: 7, retry: '1', maxRetries: -1, provider: {}, mode: false, policyKey: [], delayMs: -2, failure: { message: {}, code: [], status: '503' } })])
   assert.deepEqual(invalid.find((d) => d.kind === 'llm.retry')!.data, { phase: 'scheduled', source: { runtime: 'dsh', type: 'llm/retry' } })

@@ -321,8 +321,10 @@ export const dshAdapter: Adapter = {
         case 'tool/call': {
           const name = asStr(data['name'], 'tool')
           const args = parseArgs(data['arguments'])
+          const nativeSeq = sourceInteger(o['seq'])
           const draft: Draft = {
             kind: 'tool.call',
+            ...(nativeSeq === undefined ? {} : { sourceSeq: nativeSeq }),
             data: { tool: name, input: args, summary: summarize(name, obj(args)) },
           }
           const callId = asStr(data['callId'])
@@ -335,8 +337,10 @@ export const dshAdapter: Adapter = {
           const callId = asStr(message['toolCallId'] ?? data['toolCallId'])
           const ok = message['isError'] !== true
           const output = textOf(message['content'])
+          const nativeSeq = sourceInteger(o['seq'])
           const draft: Draft = {
             kind: 'tool.result',
+            ...(nativeSeq === undefined ? {} : { sourceSeq: nativeSeq }),
             data: { ok, output, ...(ok ? {} : { error: output }) },
           }
           if (callId) draft.call = callId

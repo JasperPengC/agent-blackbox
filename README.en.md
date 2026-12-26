@@ -138,6 +138,25 @@ node src/cli.ts stats fixtures/reliability-demo.ndjson # result states and parse
 [Light](docs/reliability-light.png) · [Narrow dark](docs/reliability-narrow.png) · [Narrow light](docs/reliability-narrow-light.png) ·
 [Failure details](docs/reliability-failure.png) · [Unknown cost comparison](docs/reliability-compare.png)
 
+## Local evidence-to-regression loop
+
+The reliability page groups repeated tool failures, unknown results, and DSH retry record issues across locally discovered DSH, Claude Code, and Codex sessions. It reports scan coverage and observable structured records without inferring causes or claiming a fix.
+
+```bash
+# Export a redacted classification case from a discovered local session
+blackbox case capture --file <session-file> --seq <blackbox-sequence> --out <case.json>
+blackbox case verify <case.json>
+
+# Save anonymous snapshots and compare observed counts
+blackbox reliability snapshot --out <before.json>
+blackbox reliability snapshot --out <after.json>
+blackbox reliability compare --before <before.json> --after <after.json> --fail-on-increase
+```
+
+A case checks Blackbox's classification of saved structural events; it excludes session content, arguments, and paths and never runs a model or upstream command. Anonymous snapshots retain only pattern fingerprints, allowlisted dimensions, and coverage. Comparisons describe count changes only. Snapshot files selected in the page are read locally in the browser and are not uploaded. `--fail-on-increase` exits with code 2 when coverage cannot be compared.
+
+See the [local acceptance record](docs/acceptance/evidence-regression/acceptance.md) for verification gates.
+
 ## DSH plugin
 
 [![npm](https://img.shields.io/npm/v/dsh-agent-blackbox?label=npm&color=4f7cff)](https://www.npmjs.com/package/dsh-agent-blackbox)

@@ -45,6 +45,7 @@
     "parent_merge.evidence_checked": 4717,
     "parent_merge.evidence_not_retained": 0,
     "parent_merge.missing_session": 0,
+    "parent_merge.record_mismatches": 0,
     "parent_merge.records": 1573,
     "parent_merge.sessions_with_retry_events": 9,
     "product.incomplete_key": 0,
@@ -73,7 +74,7 @@
     "source.duplicate_seq": 0,
     "source.invalid_json": 0,
     "source.non_object_json": 0,
-    "source.records": 260751,
+    "source.records": 260752,
     "source.retry_field.delayMs.absent": 2858,
     "source.retry_field.delayMs.number": 2859,
     "source.retry_field.failure.absent": 2858,
@@ -98,8 +99,8 @@
   },
   "queryTimingMs": {
     "runs": 3,
-    "p50": 45.248,
-    "p95": 49.329
+    "p50": 56.132,
+    "p95": 58.461
   },
   "issues": {}
 }

@@ -7,6 +7,15 @@
 
 [English](CHANGELOG.en.md) · 中文
 
+## [Unreleased]
+
+### 新增
+
+- 可靠性页聚合跨会话工具失败、未知结果和 DSH 重试问题，并提供精确事件回链与覆盖说明。
+- `blackbox case capture/verify` 保存严格脱敏、权限 0600 的结构分类回归用例；离线复验不运行 agent。
+- `blackbox reliability snapshot/compare` 导出匿名快照并比较记录变化；coverage 不可比时回归门禁阻断。
+- 页面支持下载脱敏用例、匿名快照与浏览器本地前后比较。
+
 ## [0.2.1] - 2026-12-05
 
 ### 修复
