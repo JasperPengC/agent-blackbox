@@ -136,6 +136,7 @@ export function decodeSessionWithDiagnostics(session: SourceSession, full = fals
       data: d.data ?? {},
     }
     if (d.call) e.call = d.call
+    if (typeof d.sourceSeq === 'number' && Number.isSafeInteger(d.sourceSeq) && d.sourceSeq >= 0) e.sourceSeq = d.sourceSeq
     events.push(e)
   }
 
@@ -160,6 +161,8 @@ const CHILD_KEEP = new Set<Event['kind']>([
   'tool.result',
   'think',
   'message.agent',
+  'llm.retry',
+  'llm.activity',
   'message.user',
   'status',
   'usage',

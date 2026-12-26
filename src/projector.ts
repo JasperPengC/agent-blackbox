@@ -26,6 +26,7 @@ import {
   type SessionStateName,
 } from './schema.ts'
 import { cleanUserText } from './text.ts'
+import { createRetryIndex, feedRetryEvent, type RetryIndex } from './retry-diagnostics.ts'
 
 // ────────────────────────────────────────────────────────────────────────────
 // 状态形状
@@ -515,6 +516,7 @@ export type Agg = {
   /** 每个 agent 的阻塞区间（from → to；to=null 表示还在阻塞） */
   blocked: BlockedSpan[]
   blockedOpen: Map<string, number>
+  retries: RetryIndex
 }
 
 export type BlockedSpan = { agent: string; from: number; to: number | null; reason?: string }
@@ -529,11 +531,13 @@ export function createAgg(): Agg {
     usage: [],
     blocked: [],
     blockedOpen: new Map(),
+    retries: createRetryIndex(),
   }
 }
 
 export function feedAgg(agg: Agg, e: Event): void {
   agg.kinds[e.kind] = (agg.kinds[e.kind] ?? 0) + 1
+  feedRetryEvent(agg.retries, e)
 
   if (e.kind === 'tool.call') {
     const tool = asStr(e.data['tool'], 'tool')

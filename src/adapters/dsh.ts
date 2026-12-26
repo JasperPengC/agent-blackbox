@@ -33,6 +33,45 @@ type Json = Record<string, unknown>
 const obj = (v: unknown): Json =>
   typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {}
 
+const sourceInteger = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined
+
+function dshSource(type: string, seq: unknown, data: Json): Record<string, unknown> {
+  const source: Record<string, unknown> = { runtime: 'dsh', type }
+  const nativeSeq = sourceInteger(seq)
+  const turn = sourceInteger(data['turn'])
+  const step = sourceInteger(data['step'])
+  if (nativeSeq !== undefined) source['seq'] = nativeSeq
+  if (turn !== undefined) source['turn'] = turn
+  if (step !== undefined) source['step'] = step
+  return source
+}
+
+function retryData(type: string, seq: unknown, data: Json): Record<string, unknown> {
+  const result: Record<string, unknown> = { phase: type === 'llm/retry' ? 'scheduled' : 'started' }
+  const retryId = data['retryId']
+  if (typeof retryId === 'string' && retryId.length > 0) result['retryId'] = retryId
+  for (const field of ['retry', 'maxRetries'] as const) {
+    const value = sourceInteger(data[field])
+    if (value !== undefined) result[field] = value
+  }
+  for (const field of ['provider', 'mode', 'policyKey'] as const) {
+    const value = data[field]
+    if (typeof value === 'string' && value.length > 0) result[field] = value
+  }
+  const delayMs = data['delayMs']
+  if (typeof delayMs === 'number' && Number.isFinite(delayMs) && delayMs >= 0) result['delayMs'] = delayMs
+  const failure = obj(data['failure'])
+  const cleanFailure: Record<string, unknown> = {}
+  if (typeof failure['message'] === 'string') cleanFailure['message'] = failure['message']
+  if (typeof failure['code'] === 'string') cleanFailure['code'] = failure['code']
+  const status = sourceInteger(failure['status'])
+  if (status !== undefined) cleanFailure['status'] = status
+  if (Object.keys(cleanFailure).length > 0) result['failure'] = cleanFailure
+  result['source'] = dshSource(type, seq, data)
+  return result
+}
+
 /** 只记类型名、不记载荷的内部遥测事件 */
 const INTERNAL = new Set([
   'request/context',
@@ -231,6 +270,12 @@ export const dshAdapter: Adapter = {
           break
         }
         case 'assistant/message': {
+          const nativeSeq = sourceInteger(o['seq'])
+          emitAt({
+            kind: 'llm.activity',
+            ...(nativeSeq === undefined ? {} : { sourceSeq: nativeSeq }),
+            data: { activity: 'message', source: dshSource(type, o['seq'], data) },
+          }, time)
           const message = obj(data['message'])
           const blocks = Array.isArray(message['content']) ? message['content'] : []
           for (const raw of blocks) {
@@ -252,6 +297,25 @@ export const dshAdapter: Adapter = {
           if (input + output + cached > 0) {
             emitAt({ kind: 'usage', data: { in: input, out: output, cached } }, time)
           }
+          break
+        }
+        case 'assistant/attempt': {
+          const nativeSeq = sourceInteger(o['seq'])
+          emitAt({
+            kind: 'llm.activity',
+            ...(nativeSeq === undefined ? {} : { sourceSeq: nativeSeq }),
+            data: { activity: 'attempt', source: dshSource(type, o['seq'], data) },
+          }, time)
+          break
+        }
+        case 'llm/retry':
+        case 'llm/retry-started': {
+          const nativeSeq = sourceInteger(o['seq'])
+          emitAt({
+            kind: 'llm.retry',
+            ...(nativeSeq === undefined ? {} : { sourceSeq: nativeSeq }),
+            data: retryData(type, o['seq'], data),
+          }, time)
           break
         }
         case 'tool/call': {
