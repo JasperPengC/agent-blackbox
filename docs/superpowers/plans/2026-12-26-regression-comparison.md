@@ -99,5 +99,12 @@
 - [x] **Step 1: 固定修复前后代码版本和 cohort。** 以 `e001da8` 为 v1 baseline、当前工作树为 v2 candidate；两个 analyzer 使用同一临时 symlink root，逐项校验发现的 session file set 与扫描期间 size/mtime 稳定。
 - [x] **Step 2: 实测完整 cohort 并保守审计旧 raw。** 15 个 full 会话两版均发现同一批文件、raw 271；使用 `e001da8` 自身 decoder 重读全部 raw，opaque 为 0，再仅为验收将旧 v1 snapshot 投影为 v2。产品 comparator 原样接收 v1 时仍返回 `invalid_before_snapshot`。
 - [x] **Step 3: 实测全量日志并验证 coverage 门禁。** 99 会话全量 diagnostic comparison 显示 9 个 tool-failure fingerprints、361 次观察均 unchanged；因 opaque raw 1,266、truncated 40、tail 1，comparison 必须不可比。pattern diff 只作诊断，不宣称修复效果。
-- [x] **Step 4: 核对目标模式的真实数据边界。** 15 会话完整可比 cohort 与全量日志中均没有 `retry_started_no_activity` 观察；该修复点仍由合成测试及独立 DSH retry oracle验证，真实日志未提供能触发该模式的跨版本样本。
+- [x] **Step 4: 核对目标模式的真实数据边界。** 真实 oracle 检查 201 个可比候选，预期正例 0、产品正例 0、差异 0；15 会话完整 cohort 与全量日志均无目标模式。固定 scheduled→started→allowlisted internal raw→EOF fixture 的独立预期为 1，`e001da8` 修复前为 0、`986bf39` 修复后为 1。真实日志没有触发该修复，fixture 结果不代表真实收益。
 - [x] **Step 5: 更新文档并完成门禁。** 已同步 spec、README 中英文、CHANGELOG 中英文和 acceptance；跨版本脚本、263/263 测试、typecheck、build、核心包安装/API 冒烟、DSH 插件打包和 `git diff --check` 均通过，随后只做本地提交，不推送或发版。
+
+### Task 7: 明确无真实正例时的候选验收门槛
+
+- [x] **Step 1: 盘点安全复现路径。** 只读扫描现有 DSH 会话；新造目标样本需实际触发 provider retry，并在 retry start 后、agent activity 前结束会话，会写入用户日志且可能产生 API 费用，因此不作为本轮只读验收步骤。
+- [x] **Step 2: 让真实 oracle 分开报告 checked / expected positive / product positive。** 重跑 99 个会话后分别记录 201 / 0 / 0，mismatch=0；全量 incomplete coverage 仍阻断。
+- [x] **Step 3: 建立修复前后固定正例差异证据。** 跨版本脚本用独立 fixture oracle 验证 `e001da8`=0、candidate=1，并保留真实同 cohort 的 15-session 比较。
+- [x] **Step 4: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已更新；263/263 测试、typecheck、build、核心包空项目安装/API 冒烟、DSH 插件 development copy 打包（715 KB）、两个真实 DSH 验收脚本与 `git diff --check` 全部通过。随后本地提交；不创建 tag、不推送、不发布。

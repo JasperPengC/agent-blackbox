@@ -39,6 +39,8 @@ scheduled-only 和 `activity_observed` 可以作为详情证据，但不计入�
 - API 验证 loading、refresh、参数边界、异常、会话引用合法性和重复请求不重复计数。
 - Chrome 验证重复/单次/空/有限覆盖、过滤、展开证据和窄屏；证据链接能打开对应 session seq。
 - 真实 DSH 只读扫描与独立 oracle 核对选取的工具结果和 retry occurrence；留存仅匿名聚合计数，不保存会话正文或路径。
+- 当真实 DSH cohort 没有某个 pattern 的正例时，不要求为了凑样本触发新的 provider 请求或中断用户会话。候选验收必须同时给出 oracle 检查数、预期正例数、产品正例数和差异数；预期正例为 0 时只说明现有日志中未观察到，不能宣称真实修复收益。
+- 对缺少真实正例的规则变更，替代门槛是：固定正例 fixture 上修复前版本失败、候选版本与独立 fixture oracle 一致；后续 activity 会撤销观察；未知 raw、truncation、decoder issue 和 partial tail 仍阻断。真实日志 oracle 与 coverage 门禁仍需独立运行通过。
 
 ## 非目标
 

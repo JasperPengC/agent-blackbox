@@ -86,6 +86,8 @@ The reliability page groups repeated tool failures, unknown results, and DSH ret
 
 “Not read” does not mean “did not happen.” Tail reads, truncated content, and decoding issues in large sessions affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. Later model activity also does not mean the overall task succeeded.
 
+If a pattern does not occur in real sessions, that is not treated as proof that it was verified or fixed. Candidate acceptance records separate real-world coverage from fixed regression fixtures.
+
 ### 3. Turn findings into local regression checks
 
 Capture a redacted classification case from a discovered session event, then verify Blackbox's classification offline:

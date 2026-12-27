@@ -32,6 +32,8 @@ CLI：
 - 真实 DSH snapshot 只在 coverage 完整且兼容时作为真实前后比较依据；coverage 不完整时必须拒绝结论并明确记录 warning。不提交 snapshot 或 session refs。
 - 跨版本验收若遇到 schema v1 baseline，可在验收脚本中使用 baseline 版本自己的 decoder 重新读取同一 cohort、审计每条 raw marker，再生成仅供该次验收的 v2 投影；不得改变 baseline patterns 或丢弃未识别 raw。原始 v1 仍须被产品 comparator 拒绝；投影后 coverage 不完整时仍必须阻断。
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
+- 修复前后真实 DSH 回归若没有目标模式正例，acceptance 必须把真实 oracle 的检查数、预期正例数、产品正例数和差异数分开报告；零正例不得表述为真实修复收益。目标规则仍需在同一固定正例 fixture 上证明 baseline 失败、candidate 与独立 oracle 一致，并继续用反例确认后续 activity 撤销观察。
+- 真实 cohort 产生正例需要新的 DSH provider retry 或人为终止正在运行的会话时，不作为只读验收步骤；记录为真实覆盖边界。全量日志中的 opaque raw/truncation/tail 仍必须按 coverage 门禁阻断，不能由 fixture 结果覆盖。
 
 ## 非目标
 

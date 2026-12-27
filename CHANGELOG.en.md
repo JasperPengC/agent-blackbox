@@ -15,6 +15,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `blackbox case capture/verify` saves strictly redacted structural classification cases with mode 0600; offline verification never runs an agent.
 - `blackbox reliability snapshot/compare` exports schema v2 anonymous snapshots with separate raw and opaque raw counts. Comparisons require confirmation of the same session set and block the regression gate when coverage is incomparable.
 - The current comparator rejects schema v1 snapshots; cross-version acceptance must audit legacy raw coverage explicitly instead of silently treating an old snapshot as v2.
+- Explicitly marked DSH internal telemetry after retry start no longer suppresses the provisional “no activity observed through the current record” signal; unknown raw events, truncation, and decoder issues still suppress it. Acceptance distinguishes real-session coverage from fixed regression fixtures when no real positive sample exists.
 - The page downloads redacted cases and anonymous snapshots and compares selected snapshots locally in the browser.
 
 ## [0.2.1] - 2026-12-05

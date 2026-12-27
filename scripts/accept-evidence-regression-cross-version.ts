@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { compareReliabilitySnapshots, toReliabilitySnapshot } from '../src/reliability-snapshot.ts'
+import type { Event } from '../src/schema.ts'
 import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
 import { defaultRoots, discoverAll } from '../src/sources.ts'
 
@@ -51,6 +52,21 @@ function occurrencesOfKind(patterns: Array<{ kind: string; occurrenceCount: numb
   return patterns.filter((pattern) => pattern.kind === kind).reduce((sum, pattern) => sum + pattern.occurrenceCount, 0)
 }
 
+function dshEvent(seq: number, kind: Event['kind'], data: Record<string, unknown> = {}): Event {
+  return { v: 1, seq, t: seq * 100, run: 'synthetic-run', session: 'synthetic-session', agent: 'synthetic-agent', kind, data }
+}
+
+function retryEvent(seq: number, phase: 'scheduled' | 'started', sourceSeq: number) {
+  return dshEvent(seq, 'llm.retry', {
+    phase,
+    retryId: 'synthetic-retry',
+    retry: 1,
+    maxRetries: 3,
+    provider: 'opencode-go',
+    source: { runtime: 'dsh', type: phase === 'scheduled' ? 'llm/retry' : 'llm/retry-started', seq: sourceSeq, turn: 2, step: 4 },
+  })
+}
+
 function sourceState(sessions: Array<{ file: string }>) {
   return sessions.map(({ file }) => {
     const stat = statSync(file)
@@ -69,10 +85,37 @@ writeFileSync(archivePath, execFileSync('git', ['archive', '--format=tar', BASEL
 execFileSync('tar', ['-xf', archivePath, '-C', baselineRoot], { stdio: 'ignore' })
 rmSync(archivePath, { force: true })
 
-const baselineReliability = await loadModule<{ scanReliability: (options: object) => { patterns: Array<{ kind: string; occurrenceCount: number }>; coverage: Record<string, any> } }>(baselineRoot, 'src/reliability.ts')
+const baselineReliability = await loadModule<{
+  scanReliability: (options: object) => { patterns: Array<{ kind: string; occurrenceCount: number }>; coverage: Record<string, any> }
+  analyzeReliabilitySession: (input: any) => Array<{ kind: string; occurrenceCount: number }>
+}>(baselineRoot, 'src/reliability.ts')
 const baselineSnapshots = await loadModule<{ toReliabilitySnapshot: (report: object) => any }>(baselineRoot, 'src/reliability-snapshot.ts')
 const baselineSessionsApi = await loadModule<{ discoverAll: (roots: object) => any[] }>(baselineRoot, 'src/sources.ts')
 const baselineDecoder = await loadModule<{ decodeSessionWithDiagnostics: (session: any, tail: boolean, window: number) => any }>(baselineRoot, 'src/session-source.ts')
+const candidateReliability = await import('../src/reliability.ts')
+
+const syntheticBoundaryEvents = [
+  retryEvent(0, 'scheduled', 10),
+  retryEvent(1, 'started', 11),
+  dshEvent(2, 'raw', { stream: 'dsh-internal' }),
+]
+const syntheticOracleOccurrences = Number(
+  syntheticBoundaryEvents.some((event) => event.kind === 'llm.retry' && event.data['phase'] === 'scheduled') &&
+  syntheticBoundaryEvents.some((event) => event.kind === 'llm.retry' && event.data['phase'] === 'started') &&
+  !syntheticBoundaryEvents.some((event) => event.kind === 'llm.activity') &&
+  syntheticBoundaryEvents.filter((event) => event.seq > 1 && event.kind === 'raw').every((event) => event.data['stream'] === 'dsh-internal'),
+)
+const syntheticInput = {
+  runtime: 'dsh' as const, sessionId: 'synthetic-session', file: '<synthetic>', events: syntheticBoundaryEvents, partial: false,
+  diagnostics: { rawEvents: 1, truncatedEvents: 0, issues: [] },
+}
+const syntheticBaselinePatterns = baselineReliability.analyzeReliabilitySession(syntheticInput)
+const syntheticCandidatePatterns = candidateReliability.analyzeReliabilitySession(syntheticInput)
+const syntheticBaselineOccurrences = occurrencesOfKind(syntheticBaselinePatterns, 'retry_started_no_activity')
+const syntheticCandidateOccurrences = occurrencesOfKind(syntheticCandidatePatterns, 'retry_started_no_activity')
+assert.equal(syntheticOracleOccurrences, 1)
+assert.equal(syntheticBaselineOccurrences, 0, '修复前应被已知内部 raw 错误阻断')
+assert.equal(syntheticCandidateOccurrences, syntheticOracleOccurrences, '修复后应匹配独立合成 oracle')
 
 const roots = defaultRoots()
 const discovered = discoverAll(roots).filter((session) => session.runtime === 'dsh')
@@ -208,6 +251,12 @@ process.stdout.write(JSON.stringify({
   schema: {
     directV1ToV2: { comparable: directComparison.comparable, warnings: directComparison.warnings },
     acceptanceProjection: 'old v1 raw events were re-decoded by the e001da8 adapter; dsh-internal markers were audited before adding opaqueRawEvents',
+  },
+  syntheticBoundaryRegression: {
+    scenario: 'scheduled + started + allowlisted dsh-internal raw + EOF before agent activity',
+    independentOracleOccurrences: syntheticOracleOccurrences,
+    beforeFixOccurrences: syntheticBaselineOccurrences,
+    afterFixOccurrences: syntheticCandidateOccurrences,
   },
   comparison: {
     comparable: comparison.comparable,

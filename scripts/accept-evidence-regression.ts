@@ -129,7 +129,9 @@ const metrics = {
   toolOwnershipMismatches: 0,
   retryIncompleteOracleMismatches: 0,
   retryNoActivityOracleMismatches: 0,
-  retryNoActivityComparableCandidates: 0,
+  retryNoActivityOracleCheckedCandidates: 0,
+  retryNoActivityOracleExpectedPositives: 0,
+  retryNoActivityProductPositives: 0,
   retryOwnershipMismatches: 0,
   caseVerified: 0,
   retryCaseVerified: 0,
@@ -167,16 +169,15 @@ for (const session of sessions) {
     return Boolean(startEvent && !decoded.events.some((event) => event.kind === 'raw' && event.seq > startEvent.seq && event.data['stream'] !== 'dsh-internal'))
   }
   const retryExpected = retryOracle(rows, noActivityComparable)
-  metrics.retryNoActivityComparableCandidates += retryExpected.noActivityChecked.length
-  const comparableNoActivitySeqs = new Set(retryExpected.noActivityChecked)
+  metrics.retryNoActivityOracleCheckedCandidates += retryExpected.noActivityChecked.length
+  metrics.retryNoActivityOracleExpectedPositives += retryExpected.noActivity.length
   const retryEvidence = patterns.filter((pattern) => pattern.kind === 'retry_incomplete' || pattern.kind === 'retry_started_no_activity').flatMap((pattern) => pattern.evidence.map((evidence) => ({ kind: pattern.kind, evidence })))
   if (retryEvidence.some(({ evidence }) => evidence.sessionId !== session.sessionId)) metrics.retryOwnershipMismatches++
   const actualIncompleteSeqs = retryEvidence.filter((item) => item.kind === 'retry_incomplete').map((item) => item.evidence.sourceSeq).filter((seq): seq is number => seq !== undefined).sort((a, b) => a - b)
   if (JSON.stringify(retryExpected.incomplete.sort((a, b) => a - b)) !== JSON.stringify(actualIncompleteSeqs)) metrics.retryIncompleteOracleMismatches++
-  if (retryExpected.noActivityChecked.length > 0) {
-    const actualNoActivitySeqs = retryEvidence.filter((item) => item.kind === 'retry_started_no_activity' && item.evidence.sourceSeq !== undefined && comparableNoActivitySeqs.has(item.evidence.sourceSeq)).map((item) => item.evidence.sourceSeq!).sort((a, b) => a - b)
-    if (JSON.stringify(retryExpected.noActivity.sort((a, b) => a - b)) !== JSON.stringify(actualNoActivitySeqs)) metrics.retryNoActivityOracleMismatches++
-  }
+  const actualNoActivitySeqs = retryEvidence.filter((item) => item.kind === 'retry_started_no_activity' && item.evidence.sourceSeq !== undefined).map((item) => item.evidence.sourceSeq!).sort((a, b) => a - b)
+  metrics.retryNoActivityProductPositives += actualNoActivitySeqs.length
+  if (JSON.stringify(retryExpected.noActivity.sort((a, b) => a - b)) !== JSON.stringify(actualNoActivitySeqs)) metrics.retryNoActivityOracleMismatches++
   for (const kind of ['tool.result', 'llm.retry']) {
     if (captured.has(kind)) continue
     const event = decoded.events.find((event) => event.kind === kind && (kind !== 'tool.result' || event.data['ok'] === false))
@@ -205,6 +206,7 @@ assert.equal(metrics.toolSourceSeqMismatches, 0)
 assert.equal(metrics.toolOwnershipMismatches, 0)
 assert.equal(metrics.retryIncompleteOracleMismatches, 0)
 assert.equal(metrics.retryNoActivityOracleMismatches, 0)
+assert.equal(metrics.retryNoActivityOracleExpectedPositives, metrics.retryNoActivityProductPositives)
 assert.equal(metrics.retryOwnershipMismatches, 0)
 assert.equal(metrics.caseVerified, 2)
 assert.equal(metrics.retryCaseVerified, 1)
