@@ -72,7 +72,7 @@
 - [x] **Step 3: 实现下载与文件选择。**
   “下载当前快照”从已加载 report 构造 snapshot Blob；before/after inputs 用 `File.text()` 本地解析并调用 view model，不发 fetch 请求。
 - [x] **Step 4: 浏览器与本地比较验收。**
-  真实 Chrome 检查本地比较区与“不上传文件”说明；核心/前端 comparison tests 覆盖 unchanged/increased/coverage-incomparable，严格 parser 覆盖 malformed snapshot 和错误提示。页面 handler 使用 File API 本地读取，不调用上传 route；当前 CUA 不暴露 DevTools Network/Console，也未驱动原生文件选择器或下载动作，因此以同源 API 测试和静态资源测试作为自动验收边界。
+  本机 Chrome 在 1280×900 与 390×844 viewport 检查比较区和窄屏布局。实际下载匿名 snapshot，以网页 file input 选择两份快照并确认没有网络请求；不完整 coverage 阻断结论，格式错误文件显示提示，清空操作恢复初始状态。实际从 DSH evidence 下载 schema v1 脱敏 case，并确认文件不含本机 home 路径。窄屏页面无横向溢出；Playwright 未捕获未处理异常。Playwright `setInputFiles` 验证网页 file input，但未打开操作系统原生文件选择器；未读取 DevTools console。
 
 ### Task 4: 真实 DSH 扫描与整链验收
 

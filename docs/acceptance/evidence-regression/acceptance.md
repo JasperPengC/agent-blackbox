@@ -17,7 +17,7 @@
 | retry 关联边界 | 通过 | 合成用例覆盖完整 retry、缺 phase、重复 phase、无 activity 与不完整证据；仅按完整关联键聚合，不从相邻正文补齐。 |
 | snapshot 回归比较 | 通过（真实跨版本未验） | 合成 identical/increased/decreased/new/not_observed 与 0/1/2 退出门禁由自动测试覆盖。真实 DSH 的 baseline/candidate 是同一当前 build 对同一日志的两次扫描；验收脚本断言 patterns 不变，同时断言 comparison 不可比且含 `coverage_incomplete`。这验证重复扫描稳定性与保守阻断，不代表跨版本修复前后结果。 |
 | 本地 API 与插件挂载路径 | 通过 | API 参数、worker refresh、缓存清理、source allowlist、`/blackbox/api/case` 下载及固定错误响应自动测试通过。 |
-| 浏览器界面 | 通过（视觉走查 + 静态资源测试） | Chrome 本机页确认可靠性结果、覆盖提示和比较区显示；重新扫描时旧报告保留并显示更新状态。case handler 仅做源码静态资源测试，确认使用 File API 且无 fetch 上传；本次未实际驱动原生文件选择器或下载。当前 CUA 不提供 DevTools console 读取能力，因此没有把 console-clean 当作通过依据。 |
+| 浏览器界面 | 通过（Chrome 功能与视觉验收） | 本机 Chrome 在 1280×900 和 390×844 viewport 检查可靠性结果、覆盖提示、比较区及窄屏布局；390px 下页面宽度没有溢出。实际下载匿名 snapshot、通过 file input 选择两份快照，并确认本地读取期间没有网络请求；不完整 coverage 显示“不能据此判断回归通过或修复成功”。格式错误文件显示错误提示，清空操作恢复初始状态。实际点击 DSH 失败 evidence 的“下载脱敏用例”，下载 schema v1 case，文件不含本机 home 路径，页面显示可离线复验状态；页面未捕获到未处理异常。通过 Playwright `setInputFiles` 驱动网页 file input，没有打开操作系统原生文件选择器；也未读取 DevTools console，因此不声称 console-clean。 |
 
 ## 自动验证
 
