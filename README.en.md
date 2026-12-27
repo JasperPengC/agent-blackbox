@@ -80,6 +80,8 @@ Zoom, select, and rewind the timeline. The tool waterfall shows calls over time,
 
 Explicit success, explicit failure, unknown results, and calls still waiting for a response are counted separately. Failure navigation follows event sequence numbers, so events with identical timestamps remain individually addressable.
 
+In DSH sessions, the **Retries** tab shows scheduled, started, and subsequent-activity evidence for each retry, together with provider, delay, failure status, and session/turn/step context. It follows the replay position so future evidence stays hidden, and supports search.
+
 ### 2. See recurring issues and evidence coverage
 
 The reliability page groups repeated tool failures, unknown results, and DSH retry record issues across local sessions, with scan coverage shown alongside them. Each pattern links back to its source-session evidence.

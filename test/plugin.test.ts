@@ -88,9 +88,11 @@ async function loadHost(): Promise<{ routes: RouteDef[] }> {
 }
 
 after(async () => {
-  // 总览路由会拉起 worker：测试结束前显式回收，避免进程挂住
+  // 总览与可靠性路由会拉起 worker：测试结束前显式回收，避免进程挂住
   const { disposeOverview } = (await import('../src/overview-async.ts')) as { disposeOverview: () => void }
   disposeOverview()
+  const { disposeReliability } = (await import('../src/reliability-async.ts')) as { disposeReliability: () => void }
+  disposeReliability()
 })
 
 test('插件宿主：注册的是 /blackbox 前缀路由，且只有一个', async () => {
@@ -133,6 +135,36 @@ test('插件宿主：API 在前缀下可用（含 ?file= 切换会话）', async
   const page = await callRoute(route, '/blackbox/overview')
   assert.equal(page.status, 200)
   assert.match(page.body, /会话总览/)
+})
+
+test('插件宿主：可靠性页面、脚本和 API 在 DSH 前缀与已剥前缀下可用', async () => {
+  const { routes } = await loadHost()
+  const route = routes[0]!
+
+  for (const path of ['/blackbox/reliability', '/reliability']) {
+    const page = await callRoute(route, path)
+    assert.equal(page.status, 200, `${path} 应返回可靠性页面`)
+    assert.match(page.body, /可靠性模式/)
+    assert.match(page.body, /reliability\.js/)
+  }
+
+  for (const asset of ['/blackbox/reliability.js', '/blackbox/reliability-view.js', '/blackbox/reliability-comparison.js', '/blackbox/reliability-labels.js']) {
+    const res = await callRoute(route, asset)
+    assert.equal(res.status, 200, `${asset} 应返回可靠性页面依赖`)
+    assert.ok(res.body.length > 0)
+  }
+
+  let body: { loading?: boolean; report?: { coverage?: { discovered?: number } }; error?: string } = {}
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const api = await callRoute(route, '/blackbox/api/reliability?runtime=dsh&limit=20')
+    assert.equal(api.status, 200)
+    body = JSON.parse(api.body) as typeof body
+    if (body.error) assert.fail(`可靠性 API 不应返回错误：${body.error}`)
+    if (body.report) break
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  assert.ok(body.report, '可靠性 API 应完成 DSH fixture 扫描，而不只返回 loading')
+  assert.ok((body.report.coverage?.discovered ?? 0) > 0, '可靠性 API 应返回 fixture coverage')
 })
 
 test('插件宿主：/api/sessions 返回会话列表（含标题字段）', async () => {

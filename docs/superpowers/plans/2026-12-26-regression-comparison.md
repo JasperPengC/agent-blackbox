@@ -104,7 +104,13 @@
 
 ### Task 7: 明确无真实正例时的候选验收门槛
 
-- [x] **Step 1: 盘点安全复现路径。** 只读扫描现有 DSH 会话；新造目标样本需实际触发 provider retry，并在 retry start 后、agent activity 前结束会话，会写入用户日志且可能产生 API 费用，因此不作为本轮只读验收步骤。
-- [x] **Step 2: 让真实 oracle 分开报告 checked / expected positive / product positive。** 重跑 99 个会话后分别记录 201 / 0 / 0，mismatch=0；全量 incomplete coverage 仍阻断。
-- [x] **Step 3: 建立修复前后固定正例差异证据。** 跨版本脚本用独立 fixture oracle 验证 `e001da8`=0、candidate=1，并保留真实同 cohort 的 15-session 比较。
-- [x] **Step 4: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已更新；263/263 测试、typecheck、build、核心包空项目安装/API 冒烟、DSH 插件 development copy 打包（715 KB）、两个真实 DSH 验收脚本与 `git diff --check` 全部通过。随后本地提交；不创建 tag、不推送、不发布。
+- [x] **Step 1: 盘点安全复现路径。** 现有 DSH 会话保持只读。确认可用独立临时 DSH runtime、仅 loopback 受控 provider 产生由 DSH 实际写出的 retry 日志；不调用外部 provider、不读 provider 凭据、不改用户 profile。
+- [x] **Step 2: 让生产日志 oracle 分开报告 checked / expected positive / product positive。** 重跑 99 个会话后分别记录 201 / 0 / 0，mismatch=0；全量 incomplete coverage 仍阻断。此项仅描述既有生产日志覆盖。
+- [x] **Step 3: 验证隔离 DSH-runtime 样本的修复前后版本。** 更新超时取消、worktree 保留清理与 fail-closed 网络 guard 后重跑通过：同一份 DSH 原生日志在 `e001da8` 修复前为 0、candidate 为 1、独立 oracle 为 1；2 次 loopback 请求，被拦截的非 loopback 网络操作为 0。临时目录与基线 worktree 已清理。此受控结果与生产日志 oracle 分开报告。
+- [ ] **Step 4: 在不打断用户会话的条件下验收当前 DSH UI。** 新版仪表盘、重试页签和布局可见；点击可靠性页在当前长运行 DSH host 上返回 `not found`。该 host 启动早于 `src/server.ts` 新路由，且当前有已打开的会话锁；不触发可能影响运行插件的热重载或重启。待允许安全重载/重启后确认可靠性页和 DSH 内证据流。
+- [x] **Step 5: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已同步；受控 DSH-runtime 修复前后与独立 oracle、生产日志 oracle、固定 cohort 跨版本 oracle、插件 UI 路由测试、264 项测试、typecheck、build、核心包安装/API 冒烟、插件打包和 `git diff --check` 均通过。Chrome 已验收候选可靠性 UI 与窄屏。当前运行中的 DSH host 仍未加载可靠性路由；live UI 状态如实保留为未验证并单独说明，不把自动化结果冒充宿主实机结果。候选内容已本地提交；不创建 tag、不推送、不发布。
+
+### Task 8: DSH 插件路由与 live UI 验收
+
+- [x] **Step 1: 在插件宿主测试中覆盖可靠性 HTML、完整脚本依赖、API 与 prefix-stripped URL。** 自动化均通过；这证明当前源码 handler 能正确挂载，不替代运行中 DSH 的宿主集成验收。
+- [ ] **Step 2: 在允许安全 reload 后从 DSH 黑匣子入口打开 reliability 页面，确认扫描、coverage、证据跳转和主题/窄屏布局。** 当前宿主路由为旧进程内存版本，未完成此项。
