@@ -146,6 +146,14 @@ test('dsh: 事件映射与去重（tool-call 块不重复落地、job/* 不产�
   assert.equal(result.data?.['error'], '1 failing')
 })
 
+test('dsh: 隐藏 LLM request 遥测显式标记为内部 raw', () => {
+  const types = ['web/deepseek-search-llm-request', 'session/title-llm-request']
+  const drafts = runAdapter(types.map((type, index) => line({ type, seq: index, time: 1_700_000_000_000 + index, data: { requestId: `request-${index}` } })))
+  const raw = drafts.filter((draft) => draft.kind === 'raw')
+  assert.deepEqual(raw.map((draft) => draft.data?.['stream']), ['dsh-internal', 'dsh-internal'])
+  assert.deepEqual(raw.map((draft) => draft.data?.['line']), types)
+})
+
 test('dsh: model / provider 从 request/header 补发，不改变会话状态', () => {
   const drafts = runAdapter(sampleLines())
   const starts = drafts.filter((d) => d.kind === 'session.start')

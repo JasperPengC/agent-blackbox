@@ -13,7 +13,7 @@
 - `tool_failure`：`tool.result.data.ok === false`。
 - `tool_unknown`：`tool.result.data.ok` 不是 boolean。
 - `retry_incomplete`：DSH 重试诊断状态为 `incomplete`，且不是 partial tail 缺失前序 scheduled/started 造成的边界伪象。partial session 中只纳入 scheduled 与 started 都在当前范围内、且可见结构问题成立的 occurrence；只有一个 phase 的 partial record 不计为 confirmed issue。
-- `retry_started_no_activity`：完整文件范围中存在可唯一配对的 scheduled→started，按 DSH source seq 检索到 EOF 仍无 activity。它是右删失、可被后续 append 撤销的暂时观察，evidence 必须带 `observedThroughSeq`，UI 用“截至当前记录未观察到活动”表述。partial tail 不计入该模式。
+- `retry_started_no_activity`：完整文件范围中存在可唯一配对的 scheduled→started，按 DSH source seq 检索到 EOF 仍无 `llm.activity` attempt/message。它是右删失、可被后续 append 撤销的暂时观察，evidence 必须带 `observedThroughSeq`，UI 用“截至当前记录未观察到活动”表述。partial tail 不计入该模式。这里只把 agent 的 `assistant/attempt` 与 `assistant/message` 事件算作活动；明确 allowlist 的 DSH 内部遥测（包括 `web/deepseek-search-llm-request` 和 `session/title-llm-request`）即使名称含 LLM request 也不算 agent activity，且不阻断这项观察。未知 raw、截断或 decoder issue 可能隐藏 activity，仍须阻断。
 
 scheduled-only 和 `activity_observed` 可以作为详情证据，但不计入问题模式。模式 fingerprint 由信号类型、runtime 以及适用的工具名、provider、结构化 failure code/status 组成。错误正文、prompt、message、工具参数和输出不参与 fingerprint、不进入模式摘要。任意文本字段先经过有长度上限的 allowlist normalization；不符合规则的值合并到 `other`。
 
@@ -23,7 +23,7 @@ scheduled-only 和 `activity_observed` 可以作为详情证据，但不计入�
 
 ## 覆盖与 API
 
-`scanReliability({ roots?, runtime?, limit?, evidenceLimit? })` 返回 `{ patterns, coverage }`。coverage 至少含 discovered、scanned、skipped、partial 和限制说明，并分别记录 full/tail 文件覆盖、raw/truncated/decoder issue 数；敏感诊断正文不返回。当前只检查 adapter 可解码的已捕获范围；超过原生读取上限的会话标成 partial，不得把未读区间解释为零问题。打不开或过大的文件计入 skipped。超出 limit 的 discovered 会话也说明为未扫描，不得显示为零问题。
+`scanReliability({ roots?, runtime?, limit?, evidenceLimit? })` 返回 `{ patterns, coverage }`。coverage 至少含 discovered、scanned、skipped、partial 和限制说明，并分别记录 full/tail 文件覆盖、raw 总数、opaque raw、truncated/decoder issue 数；敏感诊断正文不返回。`rawEvents` 保留全部 raw 数量；只有 adapter 明确标记的 DSH `dsh-internal` allowlist 排除在 `opaqueRawEvents` 之外，其他 raw 均计为 opaque。当前只检查 adapter 可解码的已捕获范围；超过原生读取上限的会话标成 partial，不得把未读区间解释为零问题。打不开或过大的文件计入 skipped。超出 limit 的 discovered 会话也说明为未扫描，不得显示为零问题。
 
 新增 worker-backed `GET /api/reliability`，支持 runtime、limit 和显式 refresh。第一次扫描返回 loading；并发请求共用同一计算；扫描错误明确返回，不能伪装成空结果。API 仅监听现有本机服务，不请求外网。
 
@@ -33,7 +33,7 @@ scheduled-only 和 `activity_observed` 可以作为详情证据，但不计入�
 
 - 合成多 runtime 日志验证四类信号、维度 fingerprint、不同 session 去重、同 session 重复、父子 DSH 隔离、每模式 evidence 上限与稳定排序；重试用完整关联键，缺字段不猜配。
 - 验证 partial tail 的 started-only 不计 confirmed incomplete/no-activity，完整配对且无 activity 只形成 provisional 观察并带 observed-through 边界；后续补入 activity 后该观察消失。
-- 验证 duplicate/missing sourceSeq、next schedule 封闭 activity 窗口、相同 timestamp 仍按 sourceSeq 处理、跨子会话同 key 不串联；raw/truncated/decoder issues 清晰影响 coverage。
+- 验证 duplicate/missing sourceSeq、next schedule 封闭 activity 窗口、相同 timestamp 仍按 sourceSeq 处理、跨子会话同 key 不串联；上述两类 DSH 内部 LLM request 在 retry window 中不作为 activity，其他已知内部遥测也不阻断观察；未知 raw/truncated/decoder issues 清晰影响 coverage。
 - secret-marker 放入所有正文类字段后，pattern JSON 与 fingerprint 均不出现 marker。
 - full/tail/skipped coverage 单独验证；partial 结果有明确限制说明。
 - API 验证 loading、refresh、参数边界、异常、会话引用合法性和重复请求不重复计数。

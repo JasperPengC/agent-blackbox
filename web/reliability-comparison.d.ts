@@ -24,11 +24,12 @@ export type ReliabilitySnapshotCoverage = {
   full: number
   tail: number
   rawEvents: number
+  opaqueRawEvents: number
   truncatedEvents: number
   decoderIssues: number
   warnings: string[]
 }
-export type ReliabilitySnapshot = { schemaVersion: 1; patterns: ReliabilitySnapshotPattern[]; coverage: ReliabilitySnapshotCoverage }
+export type ReliabilitySnapshot = { schemaVersion: 2; patterns: ReliabilitySnapshotPattern[]; coverage: ReliabilitySnapshotCoverage }
 export type ReliabilityChange = 'new' | 'increased' | 'decreased' | 'unchanged' | 'not_observed'
 export type ReliabilityComparisonPattern = Pick<ReliabilitySnapshotPattern, 'fingerprint' | 'kind' | 'runtime' | 'dimensions'> & {
   beforeCount: number
@@ -50,4 +51,4 @@ export type ReliabilityComparison = {
 }
 export function toReliabilitySnapshot(report: unknown): ReliabilitySnapshot
 export function parseReliabilitySnapshot(value: unknown): ReliabilitySnapshot
-export function compareReliabilitySnapshots(before: unknown, after: unknown): ReliabilityComparison
+export function compareReliabilitySnapshots(before: unknown, after: unknown, options?: { sameSessionSet?: boolean }): ReliabilityComparison

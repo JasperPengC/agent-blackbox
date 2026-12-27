@@ -15,6 +15,7 @@
 - Snapshot 不含 source file、项目、session ID、seq、payload、时间或错误正文。
 - 只报告可观察 count/session count 变化；不推断原因，不宣称“已修复”。
 - Coverage 不兼容时标记不可比；不可比不可通过 `--fail-on-increase` 被静默当作无增长。
+- 不含 session refs 的 snapshot 无法证明两份数据来自同一会话集合；必须让调用者明确确认。
 - snapshot 文件写入 0600 且不覆盖；compare 输入只读；浏览器比较不上传文件内容。
 - 不增加运行时依赖；不推送或发版。
 
@@ -84,3 +85,11 @@
   记录 0/1/2 退出码和可比性行为；任何差异修复后补回归再重跑。
 - [x] **Step 4: 跑完整交付门禁。**
   `npm test`、`npm run typecheck`、`npm run build`、`npm run verify:pack`、`npm run plugin:pack`、`git diff --check` 全通过；README 中英文、CHANGELOG 中英文与 acceptance 文件同步，再本地提交。
+
+### Task 5: 收紧比较信任边界并复验 DSH cohort
+
+- [x] **Step 1: 复现同 coverage 计数无法证明同一会话集合。** 默认比较必须返回 `session_set_unverified`；调用者确认后才进入 coverage 门禁，确认状态在网页替换快照时重置。
+- [x] **Step 2: 区分已知内部遥测和 opaque raw。** 保留 raw 总数，新增 opaqueRawEvents；只允许明确的 DSH `dsh-internal` 标记排除在 opaque coverage 外，schema 升至 v2。未知 raw、截断、decoder issue、partial、skipped 继续阻断。
+- [x] **Step 3: 核对 retry_started_no_activity 边界。** 已知内部遥测（包括隐藏 LLM request 类型）不是 agent activity，也不构成未知证据；未知 raw 与诊断缺口继续阻止 provisional 观察。
+- [x] **Step 4: 对真实 DSH 完整 coverage 子集导出临时 schema v2 baseline/candidate。** 核对两次同 build、同一会话集合的扫描可比较且模式不变；全量日志中不完整覆盖仍必须阻断。仅记录匿名聚合 metrics，不保存或提交 snapshot/session refs，也不声称跨版本修复验收。
+- [x] **Step 5: 重跑自动、CLI、真实会话与浏览器验收。** 已更新 spec、README 中英文与 acceptance；`npm test`、typecheck、build、核心包安装/API 冒烟、DSH 插件打包、独立真实 DSH oracle、Chrome 1280×900/390×844 本地比较交互验收及 `git diff --check` 均通过，随后仅作本地提交，不推送或发版。

@@ -84,7 +84,7 @@ npm 安装包名是 **agent-blackbox-core**，安装后运行 **blackbox** 命�
 
 可靠性页面会在本机会话中汇总重复工具失败、未知结果和 DSH 重试记录问题，并显示扫描覆盖。每条模式都能回到原会话证据。
 
-“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容和解码问题会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。DSH 后续出现模型活动也不代表整个任务成功。
+“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容和解码问题会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。DSH 后续出现模型活动也不代表整个任务成功。
 
 ### 3. 把发现变成可复验的本地回归
 
@@ -100,10 +100,10 @@ blackbox case verify <用例.json>
 ~~~bash
 blackbox reliability snapshot --out <之前.json>
 blackbox reliability snapshot --out <当前.json>
-blackbox reliability compare --before <之前.json> --after <当前.json> --fail-on-increase
+blackbox reliability compare --before <之前.json> --after <当前.json> --same-session-set --fail-on-increase
 ~~~
 
-比较只说明记录数量的变化，不推断根因或自动宣称修复。`--fail-on-increase` 在可比覆盖下发现增长时返回 1；coverage 不可比时返回 2，避免把缺失数据当作改善。
+比较只说明记录数量的变化，不推断根因或自动宣称修复。快照只保留匿名聚合计数，无法证明两份快照来自同一批会话；比较前必须确认并传入 `--same-session-set`（网页中勾选同一批会话确认项）。`--fail-on-increase` 在覆盖完整、相同且已确认会话集合后，发现增长时返回 1；coverage 不可比或未确认会话集合时返回 2，避免把缺失数据或不同数据集当作改善。
 
 ## 支持的数据源
 

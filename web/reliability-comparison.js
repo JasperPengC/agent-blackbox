@@ -3,8 +3,8 @@ import { normalizedFailureCode, normalizedFailureStatus, normalizedProvider, nor
 const KINDS = new Set(['tool_failure', 'tool_unknown', 'retry_incomplete', 'retry_started_no_activity'])
 const RUNTIMES = new Set(['dsh', 'claude-code', 'codex'])
 const RETRY_ISSUES = new Set(['missing_phase', 'duplicate_phase', 'phase_mismatch', 'invalid_sequence', 'invalid_metadata', 'other'])
-const COVERAGE_KEYS = ['discovered', 'scanned', 'skipped', 'partial', 'unscanned', 'full', 'tail', 'rawEvents', 'truncatedEvents', 'decoderIssues']
-const COVERAGE_WARNINGS = new Set(['partial_tail_unread_head', 'some_sessions_unreadable', 'session_limit_reached', 'raw_events_present', 'truncated_events_present', 'decoder_issues_present', 'other'])
+const COVERAGE_KEYS = ['discovered', 'scanned', 'skipped', 'partial', 'unscanned', 'full', 'tail', 'rawEvents', 'opaqueRawEvents', 'truncatedEvents', 'decoderIssues']
+const COVERAGE_WARNINGS = new Set(['partial_tail_unread_head', 'some_sessions_unreadable', 'session_limit_reached', 'opaque_raw_events_present', 'truncated_events_present', 'decoder_issues_present', 'other'])
 const DIMENSIONS = { tool: normalizedTool, provider: normalizedProvider, failureCode: normalizedFailureCode, failureStatus: normalizedFailureStatus }
 const PATTERN_KEYS = ['fingerprint', 'kind', 'runtime', 'dimensions', 'occurrenceCount', 'sessionCount', 'repeated']
 const MAX_PATTERNS = 10000
@@ -52,6 +52,7 @@ function coverageOf(value, strict) {
   if (strict) exactKeys(source, [...COVERAGE_KEYS, 'warnings'])
   const result = {}
   for (const key of COVERAGE_KEYS) result[key] = count(source[key])
+  if (result.opaqueRawEvents > result.rawEvents) invalid()
   if (result.scanned !== result.full + result.tail || result.partial !== result.tail || result.discovered !== result.scanned + result.skipped + result.unscanned) invalid()
   if (!Array.isArray(source.warnings) || source.warnings.length > 32 || Object.keys(source.warnings).length !== source.warnings.length) invalid()
   if (strict && source.warnings.some((warning) => !COVERAGE_WARNINGS.has(warning))) invalid()
@@ -83,27 +84,27 @@ function snapshotOf(value, strict) {
   const source = record(value)
   if (strict) {
     exactKeys(source, ['schemaVersion', 'patterns', 'coverage'])
-    if (source.schemaVersion !== 1) invalid()
+    if (source.schemaVersion !== 2) invalid()
   }
   if (!Array.isArray(source.patterns) || source.patterns.length > MAX_PATTERNS || Object.keys(source.patterns).length !== source.patterns.length) invalid()
   const patterns = source.patterns.map((pattern) => patternOf(pattern, strict)).sort((a, b) => a.fingerprint < b.fingerprint ? -1 : a.fingerprint > b.fingerprint ? 1 : 0)
   if (new Set(patterns.map((pattern) => pattern.fingerprint)).size !== patterns.length) invalid()
-  return { schemaVersion: 1, patterns, coverage: coverageOf(source.coverage, strict) }
+  return { schemaVersion: 2, patterns, coverage: coverageOf(source.coverage, strict) }
 }
 
-/** Export only anonymous schema values. Never copy evidence or arbitrary labels. */
+/** Export anonymous snapshot schema v2; opaqueRawEvents excludes only allowlisted DSH internal markers. */
 export function toReliabilitySnapshot(report) {
   return snapshotOf(report, false)
 }
 
-/** Parse a decoded JSON value and reject every field outside snapshot schema v1. */
+/** Parse a decoded JSON value and reject every field outside snapshot schema v2. */
 export function parseReliabilitySnapshot(value) {
   return snapshotOf(value, true)
 }
 
 function complete(coverage) {
   return coverage.scanned === coverage.discovered && coverage.full === coverage.scanned && coverage.warnings.length === 0 &&
-    ['skipped', 'partial', 'unscanned', 'tail', 'rawEvents', 'truncatedEvents', 'decoderIssues'].every((key) => coverage[key] === 0)
+    ['skipped', 'partial', 'unscanned', 'tail', 'opaqueRawEvents', 'truncatedEvents', 'decoderIssues'].every((key) => coverage[key] === 0)
 }
 
 function sameIdentity(before, after) {
@@ -111,7 +112,7 @@ function sameIdentity(before, after) {
 }
 
 /** Differences are observations only. Coverage must be complete and identical. */
-export function compareReliabilitySnapshots(before, after) {
+export function compareReliabilitySnapshots(before, after, options = {}) {
   const warnings = []
   let baseline = null
   let candidate = null
@@ -120,6 +121,7 @@ export function compareReliabilitySnapshots(before, after) {
   const summary = { new: 0, increased: 0, decreased: 0, unchanged: 0, not_observed: 0 }
   const result = { schemaVersion: 1, comparable: false, warnings, patterns: [], summary, beforeCoverage: baseline?.coverage ?? null, afterCoverage: candidate?.coverage ?? null }
   if (!baseline || !candidate) return result
+  if (options.sameSessionSet !== true) warnings.push('session_set_unverified')
   if (!complete(baseline.coverage) || !complete(candidate.coverage)) warnings.push('coverage_incomplete')
   if (JSON.stringify(baseline.coverage) !== JSON.stringify(candidate.coverage)) warnings.push('coverage_mismatch')
   const beforeById = new Map(baseline.patterns.map((pattern) => [pattern.fingerprint, pattern]))

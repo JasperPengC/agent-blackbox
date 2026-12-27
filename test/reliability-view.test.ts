@@ -18,7 +18,7 @@ test('可靠性 view model：重复模式优先，runtime/kind filter 一致', (
 })
 
 test('可靠性状态区分 loading、无会话、不可读、空模式与结果', () => {
-  const coverage = { discovered: 3, scanned: 2, skipped: 1, partial: 1, unscanned: 0, rawEvents: 0, truncatedEvents: 0, decoderIssues: 0 }
+  const coverage = { discovered: 3, scanned: 2, skipped: 1, partial: 1, unscanned: 0, rawEvents: 4, opaqueRawEvents: 1, truncatedEvents: 0, decoderIssues: 0 }
   assert.equal(pageState(undefined, true).kind, 'loading')
   const refreshing = pageState({ coverage, patterns: [] }, true)
   assert.equal(refreshing.kind, 'refreshing')
@@ -29,6 +29,7 @@ test('可靠性状态区分 loading、无会话、不可读、空模式与结果
   assert.equal(pageState({ coverage, patterns: [] }, false).kind, 'empty')
   assert.equal(pageState({ coverage, patterns: [pattern('p', 'dsh', 'tool_failure', 1)] }, false).kind, 'results')
   assert.match(coverageMessage(coverage), /未覆盖部分不能当作零问题/)
+  assert.match(coverageMessage(coverage), /raw 事件 4（未识别 1）/)
 })
 
 test('证据链接精确保留 seq；HTML 文本和 href 都转义', () => {
@@ -51,4 +52,13 @@ test('比较结果将减少写成观察变化，coverage 不完整时明确不�
   assert.match(html, /覆盖不完整或不一致/)
   assert.match(html, /&lt;bash&gt;/)
   assert.doesNotMatch(html, />已修复</)
+})
+
+test('比较不可用时分别说明会话集合未确认与 coverage 不兼容', () => {
+  const unconfirmed = renderComparison({ comparable: false, warnings: ['session_set_unverified'], patterns: [] } as any)
+  assert.match(unconfirmed, /请先确认两份快照来自同一批会话/)
+  assert.doesNotMatch(unconfirmed, /覆盖不完整或不一致/)
+
+  const incomplete = renderComparison({ comparable: false, warnings: ['coverage_incomplete'], patterns: [] } as any)
+  assert.match(incomplete, /覆盖不完整或不一致/)
 })

@@ -142,17 +142,19 @@ test('coverage reports raw and unscanned sessions instead of treating them as em
   claudeSession('valid-one', { tool: 'bash', error: true }, base)
   claudeSession('valid-two', { tool: 'bash', error: true }, base)
   dshSession('raw', [{ type: 'unrecognized/source-kind', seq: 1, time: 1_000_100, data: { token: 'SECRET_MARKER'.repeat(500) } }], base)
+  dshSession('internal', [{ type: 'permission/preset', seq: 1, time: 1_000_100, data: { mode: 'SECRET_MARKER' } }], base)
   const result = scanReliability({ roots: roots(base), limit: 1 })
-  assert.equal(result.coverage.discovered, 4)
+  assert.equal(result.coverage.discovered, 5)
   assert.equal(result.coverage.scanned, 1)
-  assert.equal(result.coverage.unscanned, 3)
+  assert.equal(result.coverage.unscanned, 4)
   assert.equal(result.coverage.partial, 0)
   const full = scanReliability({ roots: roots(base), limit: 10 })
-  assert.equal(full.coverage.scanned, 3)
+  assert.equal(full.coverage.scanned, 4)
   assert.equal(full.coverage.skipped, 1)
-  assert.equal(full.coverage.rawEvents, 1, '未知 DSH 行必须计为 raw coverage，而不能伪装成空会话')
+  assert.equal(full.coverage.rawEvents, 2, 'raw coverage 保留所有 raw 事件总数')
+  assert.equal(full.coverage.opaqueRawEvents, 1, '已知内部遥测不计入 opaque coverage')
   assert.equal(full.coverage.truncatedEvents, 1)
-  assert.ok(full.coverage.warnings.includes('raw_events_present'))
+  assert.ok(full.coverage.warnings.includes('opaque_raw_events_present'))
   assert.ok(full.coverage.warnings.includes('truncated_events_present'))
   assert.doesNotMatch(JSON.stringify(full), /SECRET_MARKER/)
   } finally {
@@ -248,16 +250,27 @@ test('retry按source seq封闭activity窗口，相同timestamp和跨session不�
   assert.equal(isolated[0]?.kind, 'retry_incomplete')
 })
 
-test('raw、truncated或decoder issue可能隐藏activity时不生成provisional', () => {
+test('未知raw、truncated或decoder issue可能隐藏activity时不生成provisional；已知内部遥测不阻断', () => {
   const phases = [retryEvent(0, 'scheduled', 10), retryEvent(1, 'started', 11)]
   for (const input of [
-    { events: [...phases, event(2, 'raw', { line: 'SECRET_MARKER' })] },
+    { events: [...phases, event(2, 'raw', { stream: 'dsh-unknown', line: 'SECRET_MARKER' })] },
     { events: phases, diagnostics: { rawEvents: 0, truncatedEvents: 1, issues: [] } },
     { events: phases, diagnostics: { rawEvents: 0, truncatedEvents: 0, issues: [{ line: 1, error: 'SECRET_MARKER' }] } },
   ]) {
     const patterns = analyzeReliabilitySession({ runtime: 'dsh', sessionId: 's', file: '/s.zstd', partial: false, ...input })
     assert.deepEqual(patterns, [])
   }
+  const knownInternal = analyzeReliabilitySession({
+    runtime: 'dsh', sessionId: 's', file: '/s.zstd', partial: false,
+    events: [
+      ...phases,
+      event(2, 'raw', { stream: 'dsh-internal', line: 'permission/preset' }),
+      event(3, 'raw', { stream: 'dsh-internal', line: 'web/deepseek-search-llm-request' }),
+      event(4, 'raw', { stream: 'dsh-internal', line: 'session/title-llm-request' }),
+    ],
+    diagnostics: { rawEvents: 3, truncatedEvents: 0, issues: [] },
+  })
+  assert.deepEqual(knownInternal.map((pattern) => pattern.kind), ['retry_started_no_activity'])
 })
 
 test('默认覆盖当前268会话，evidence限制和排序保持稳定', () => {

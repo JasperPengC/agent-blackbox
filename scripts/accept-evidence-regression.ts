@@ -1,8 +1,8 @@
 /** 本机真实 DSH 只读验收：只输出匿名聚合，不保存 transcript 或 session refs。 */
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createCaseBundle, parseCaseBundle, verifyCaseBundle } from '../src/case-bundle.ts'
@@ -10,7 +10,7 @@ import { readAllFrames } from '../src/live.ts'
 import { analyzeReliabilitySession, scanReliability } from '../src/reliability.ts'
 import { compareReliabilitySnapshots, toReliabilitySnapshot } from '../src/reliability-snapshot.ts'
 import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
-import { discoverAll } from '../src/sources.ts'
+import { defaultRoots, discoverAll } from '../src/sources.ts'
 import { writePrivateFileExclusive } from '../src/safe-output.ts'
 
 type JsonObject = Record<string, unknown>
@@ -111,11 +111,16 @@ function retryOracle(rows: JsonObject[], noActivityComparable: (sourceSeq: numbe
 }
 
 const root = mkdtempSync(join(tmpdir(), 'blackbox-evidence-accept-'))
-const sessions = discoverAll().filter((session) => session.runtime === 'dsh')
-const baseline = toReliabilitySnapshot(scanReliability({ runtime: 'dsh', limit: 500 }))
+process.on('exit', () => {
+  try { rmSync(root, { recursive: true, force: true }) } catch {}
+})
+const roots = defaultRoots()
+const sessions = discoverAll(roots).filter((session) => session.runtime === 'dsh')
+const baseline = toReliabilitySnapshot(scanReliability({ roots, runtime: 'dsh', limit: 500 }))
 writePrivateFileExclusive(join(root, 'before.json'), JSON.stringify(baseline))
 const metrics = {
   sessions: sessions.length,
+  completeCohortSessions: 0,
   checkedFullSessions: 0,
   nativeToolFailures: 0,
   classifiedToolFailures: 0,
@@ -131,11 +136,16 @@ const metrics = {
   casePrivacyChecks: 0,
 }
 const captured = new Set<string>()
+const completeCohort = []
 for (const session of sessions) {
   if (session.size > FULL_LOAD_LIMIT) continue
   const rows = readAllFrames(session.file).flatMap((line): JsonObject[] => { try { return [object(JSON.parse(line))] } catch { return [] } })
   const expected = rows.filter((row) => row['type'] === 'tool/result' && object(object(row['data'])['message'])['isError'] === true).length
   const decoded = decodeSessionWithDiagnostics(session, false, 1)
+  const opaqueRawEvents = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] !== 'dsh-internal').length
+  if (completeCohort.length < 15 && opaqueRawEvents === 0 && decoded.diagnostics.truncatedEvents === 0 && decoded.diagnostics.issues.length === 0) {
+    completeCohort.push(session)
+  }
   const patterns = analyzeReliabilitySession({ runtime: 'dsh', sessionId: session.sessionId, file: session.file, events: decoded.events, partial: false, diagnostics: decoded.diagnostics })
   const actual = patterns.filter((pattern) => pattern.kind === 'tool_failure').reduce((sum, pattern) => sum + pattern.occurrenceCount, 0)
   const failureEvidence = patterns.filter((pattern) => pattern.kind === 'tool_failure').flatMap((pattern) => pattern.evidence)
@@ -154,7 +164,7 @@ for (const session of sessions) {
   const noActivityComparable = (sourceSeq: number): boolean => {
     if (decoded.diagnostics.truncatedEvents > 0 || decoded.diagnostics.issues.length > 0) return false
     const startEvent = startEvents.get(sourceSeq)
-    return Boolean(startEvent && !decoded.events.some((event) => event.kind === 'raw' && event.seq > startEvent.seq))
+    return Boolean(startEvent && !decoded.events.some((event) => event.kind === 'raw' && event.seq > startEvent.seq && event.data['stream'] !== 'dsh-internal'))
   }
   const retryExpected = retryOracle(rows, noActivityComparable)
   metrics.retryNoActivityComparableCandidates += retryExpected.noActivityChecked.length
@@ -198,15 +208,74 @@ assert.equal(metrics.retryNoActivityOracleMismatches, 0)
 assert.equal(metrics.retryOwnershipMismatches, 0)
 assert.equal(metrics.caseVerified, 2)
 assert.equal(metrics.retryCaseVerified, 1)
-const candidate = toReliabilitySnapshot(scanReliability({ runtime: 'dsh', limit: 500 }))
+const candidate = toReliabilitySnapshot(scanReliability({ roots, runtime: 'dsh', limit: 500 }))
 writePrivateFileExclusive(join(root, 'after.json'), JSON.stringify(candidate))
-const comparison = compareReliabilitySnapshots(baseline, candidate)
+const comparison = compareReliabilitySnapshots(baseline, candidate, { sameSessionSet: true })
 assert.equal(comparison.comparable, false)
 assert.ok(comparison.warnings.includes('coverage_incomplete'))
 assert.ok(comparison.patterns.every((pattern) => pattern.change === 'unchanged'))
+assert.equal(completeCohort.length, 15, '完整 DSH cohort 数量改变，需重新审查筛选门槛')
+metrics.completeCohortSessions = completeCohort.length
+
+const cohortDshRoot = join(root, 'cohort', 'dsh')
+for (const session of completeCohort) {
+  const sessionRelativePath = relative(roots.dsh, session.file)
+  assert.ok(sessionRelativePath !== '' && !sessionRelativePath.startsWith('..'), 'DSH session must be within its configured root')
+  const projectRelativePath = dirname(dirname(sessionRelativePath))
+  const sessionDirName = basename(dirname(sessionRelativePath))
+  const link = join(cohortDshRoot, projectRelativePath, sessionDirName)
+  mkdirSync(dirname(link), { recursive: true })
+  symlinkSync(dirname(session.file), link, 'dir')
+}
+const cohortRoots = {
+  dsh: cohortDshRoot,
+  claude: join(root, 'cohort', 'claude'),
+  codex: join(root, 'cohort', 'codex'),
+}
+mkdirSync(cohortRoots.claude, { recursive: true })
+mkdirSync(cohortRoots.codex, { recursive: true })
+const cohortBaseline = toReliabilitySnapshot(scanReliability({ roots: cohortRoots, runtime: 'dsh', limit: 500 }))
+const cohortCandidate = toReliabilitySnapshot(scanReliability({ roots: cohortRoots, runtime: 'dsh', limit: 500 }))
+const cohortBaselinePath = join(root, 'cohort-before.json')
+const cohortCandidatePath = join(root, 'cohort-after.json')
+writePrivateFileExclusive(cohortBaselinePath, JSON.stringify(cohortBaseline))
+writePrivateFileExclusive(cohortCandidatePath, JSON.stringify(cohortCandidate))
+assert.equal(statSync(cohortBaselinePath).mode & 0o777, 0o600)
+assert.equal(statSync(cohortCandidatePath).mode & 0o777, 0o600)
+const cohortComparison = compareReliabilitySnapshots(
+  JSON.parse(readFileSync(cohortBaselinePath, 'utf8')),
+  JSON.parse(readFileSync(cohortCandidatePath, 'utf8')),
+  { sameSessionSet: true },
+)
+assert.equal(cohortBaseline.coverage.discovered, 15)
+assert.equal(cohortBaseline.coverage.scanned, 15)
+assert.equal(cohortBaseline.coverage.full, 15)
+assert.equal(cohortBaseline.coverage.rawEvents, 271)
+assert.equal(cohortBaseline.coverage.opaqueRawEvents, 0)
+assert.equal(cohortBaseline.coverage.truncatedEvents, 0)
+assert.equal(cohortBaseline.coverage.decoderIssues, 0)
+assert.equal(cohortBaseline.coverage.skipped, 0)
+assert.equal(cohortBaseline.coverage.partial, 0)
+assert.equal(cohortBaseline.coverage.unscanned, 0)
+assert.equal(cohortBaseline.patterns.length, 4)
+assert.deepEqual(cohortCandidate.coverage, cohortBaseline.coverage)
+assert.equal(cohortCandidate.patterns.length, 4)
+assert.equal(cohortComparison.comparable, true)
+assert.deepEqual(cohortComparison.warnings, [])
+assert.deepEqual(cohortComparison.summary, { new: 0, increased: 0, decreased: 0, unchanged: 4, not_observed: 0 })
 process.stdout.write(JSON.stringify({
   scope: 'local DSH logs read only; artifacts private temporary files; no transcripts retained',
   metrics,
   coverage: candidate.coverage,
   snapshotComparison: { comparable: comparison.comparable, warnings: comparison.warnings, summary: comparison.summary },
+  completeCohort: {
+    sessions: completeCohort.length,
+    patterns: cohortCandidate.patterns.length,
+    rawEvents: cohortCandidate.coverage.rawEvents,
+    opaqueRawEvents: cohortCandidate.coverage.opaqueRawEvents,
+    truncatedEvents: cohortCandidate.coverage.truncatedEvents,
+    decoderIssues: cohortCandidate.coverage.decoderIssues,
+    comparison: { comparable: cohortComparison.comparable, warnings: cohortComparison.warnings, summary: cohortComparison.summary },
+    scope: 'same build and same discovered cohort; not a cross-version fix comparison',
+  },
 }, null, 2) + '\n')

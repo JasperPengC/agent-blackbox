@@ -11,29 +11,29 @@
 | Spec / plan | 通过 | 三份 spec 与对应 plan 分别覆盖跨会话发现、脱敏 case、snapshot compare；计划复选框与本记录同步。 |
 | 重复问题发现 | 通过（独立 live oracle 限定 DSH） | 独立 live oracle 只核对 DSH：99 个会话中 98 full、1 tail；coverage 明确报告 raw 6,915、truncated 40 与不完整 tail。 |
 | DSH 工具失败分类 oracle | 通过 | 98 个完整会话中，独立读源 `tool/result` 得到 359 条明确失败，Blackbox 分类同为 359 条；总数、原生 source seq、session owner 三种差异均为 0。 |
-| DSH retry 状态 oracle | 通过（限 incomplete/no-activity） | 独立从原始 retry/activity 行核对 incomplete evidence 的 source seq 与 owner，以及可比 no-activity evidence 的 source seq 与 owner；不完整状态和 131 个可比无活动候选差异均为 0。此项不作为父子合并后的完整 record key/status 结论。 |
+| DSH retry 状态 oracle | 通过（限 incomplete/no-activity） | 独立从原始 retry/activity 行核对 incomplete evidence 的 source seq 与 owner，以及可比 no-activity evidence 的 source seq 与 owner；不完整状态和 201 个可比无活动候选差异均为 0。此项不作为父子合并后的完整 record key/status 结论。 |
 | DSH 父子合并 oracle | 通过 | 9 个含重试的父会话共 1,573 条合并记录、4,717 个 phase/activity evidence；parent 和 catalog 指向且实际被合并的 child raw rows 均纳入。完整 `(run, session, retryId, turn, step, retry)` key、status、各阶段 evidence multiset 差异均为 0，缺失/重复/错误 owner/runtime/type/source seq 均为 0。合成测试覆盖 key/status/phase/seq/runtime/owner/run 变异。 |
 | 脱敏 case | 通过 | 真实 DSH 结构事件中选取 1 条工具失败与 1 条 retry evidence；两份导出均不含来源路径/session ID，固定字节重复导出一致，权限 0600，并通过真实 CLI 在新位置离线 verify。 |
-| retry 关联边界 | 通过 | 合成用例覆盖完整 retry、缺 phase、重复 phase、无 activity 与不完整证据；仅按完整关联键聚合，不从相邻正文补齐。 |
-| snapshot 回归比较 | 通过（真实跨版本未验） | 合成 identical/increased/decreased/new/not_observed 与 0/1/2 退出门禁由自动测试覆盖。真实 DSH 的 baseline/candidate 是同一当前 build 对同一日志的两次扫描；验收脚本断言 patterns 不变，同时断言 comparison 不可比且含 `coverage_incomplete`。这验证重复扫描稳定性与保守阻断，不代表跨版本修复前后结果。 |
+| retry 关联边界 | 通过 | 合成用例覆盖完整 retry、缺 phase、重复 phase、无 activity 与不完整证据；仅按完整关联键聚合，不从相邻正文补齐。`web/deepseek-search-llm-request`、`session/title-llm-request` 等明确标记的内部遥测不算 agent activity；未知 raw 或诊断缺口仍阻断暂时观察。 |
+| snapshot 回归比较 | 通过（真实跨版本未验） | schema v2 保留 raw 总数并区分 opaque raw；未知 raw、截断、decoder issue 和不完整会话仍阻断。真实全量 99 会话扫描的 baseline/candidate 同 build，9 类模式 unchanged，但因 opaque raw 1,266、截断 40、tail 1 而含 `coverage_incomplete`。另对 15 个 full、opaque/truncated/decoder/skipped/tail 均为 0 的真实会话做同 build baseline/candidate，raw 271、4 类模式 unchanged，显式确认同一会话集合后 comparable=true 且 warnings=[]。这是稳定性与覆盖门禁验收，不代表真实跨版本修复前后结果。 |
 | 本地 API 与插件挂载路径 | 通过 | API 参数、worker refresh、缓存清理、source allowlist、`/blackbox/api/case` 下载及固定错误响应自动测试通过。 |
-| 浏览器界面 | 通过（Chrome 功能与视觉验收） | 本机 Chrome 在 1280×900 和 390×844 viewport 检查可靠性结果、覆盖提示、比较区及窄屏布局；390px 下页面宽度没有溢出。实际下载匿名 snapshot、通过 file input 选择两份快照，并确认本地读取期间没有网络请求；不完整 coverage 显示“不能据此判断回归通过或修复成功”。格式错误文件显示错误提示，清空操作恢复初始状态。实际点击 DSH 失败 evidence 的“下载脱敏用例”，下载 schema v1 case，文件不含本机 home 路径，页面显示可离线复验状态；页面未捕获到未处理异常。通过 Playwright `setInputFiles` 驱动网页 file input，没有打开操作系统原生文件选择器；也未读取 DevTools console，因此不声称 console-clean。 |
+| 浏览器界面 | 通过（本机 Chrome 自动化验收） | 有头/无头浏览器均不改扩展设置；本轮用本机 Chrome 自动化实例分别检查 1280×900 与 390×844。可靠性页实际扫描本机 DSH/Claude Code/Codex 记录并显示 coverage；另用受控完整 coverage report 与 schema v2 快照，通过 Playwright `setInputFiles` 验证未确认时提示先确认、确认后可比较、替换快照会重置确认；选择快照后没有新增网络请求，390px 下 document/body 宽均为 390px、无横向溢出，页面未捕获到未处理异常。该交互测试使用网页 file input 自动注入文件，没有打开操作系统原生文件选择器；本机 Chrome 扩展的文件访问设置未修改。 |
 
 ## 自动验证
 
 最近一次完整门禁：
 
-- `npm test` — 260/260 通过。
+- `npm test` — 263/263 通过。
 - `npm run typecheck` — 通过。
 - `npm run build` — 通过。
 - `npm run verify:pack` — 通过：从空项目安装 npm tarball，验证 CLI 和本地 API。
-- `npm run plugin:pack` — 通过：生成独立 DSH 插件本地包，payload 714 KB。
+- `npm run plugin:pack` — 通过：生成独立 DSH 插件本地包，payload 715 KB。
 - `git diff --check` — 通过。
 
 独立 oracle 与脱敏导出入口：`scripts/accept-evidence-regression.ts`。脚本仅输出匿名 metrics；临时 case/snapshot 文件写入用户私有临时目录并设为 `0600`。真实 case 复制到新的临时目录后再由 CLI verify。
 
 ## 已知覆盖边界
 
-真实日志中一个 DSH 会话超过完整读取阈值，40 个事件被截断，6,915 条是当前 adapter 无法结构化解释的 raw 记录。快照比较因此保守阻断，真实跨版本 DSH 回归尚未验收。清除此 warning 需要上游捕获与读取覆盖先完整；“没有被记录到”不能被当成“没有问题”。
+真实日志中一个 DSH 会话超过完整读取阈值；40 个事件被截断；6,915 条 raw 中，1,266 条 opaque/未识别，5,649 条是 adapter 明确标记的内部遥测。全量 snapshot 比较因此保守阻断。15 个完整会话子集可进行同 build 稳定性比较，但真实跨版本 DSH 修复前后仍未验收；“没有被记录到”不能被当成“没有问题”。
 
-浏览器调试面板未列入无错误结论；当前验收用自动化分类/视图测试与 Chrome 可见界面检查覆盖。窄屏尺寸规则由资源测试锁定，尚未在桌面 Chrome 中模拟具体 viewport。
+浏览器调试面板未列入无错误结论。窄屏布局已在本机 Chrome 自动化实例按 390×844 viewport 实测，并由资源测试锁定关键断点；验收结论不包含 DevTools console-clean。

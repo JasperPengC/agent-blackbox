@@ -93,13 +93,19 @@ patternsBox.addEventListener('click', async (event) => {
 
 const snapshots = { before: null, after: null }
 const fileRequests = { before: 0, after: 0 }
+function renderLoadedComparison() {
+  $('#comparison').innerHTML = snapshots.before && snapshots.after
+    ? renderComparison(compareReliabilitySnapshots(snapshots.before, snapshots.after, { sameSessionSet: $('#sameSessionSet').checked }))
+    : '<p class="rel-coverage">选择之前和当前的快照后显示变化；请确认它们来自同一批会话。</p>'
+}
 for (const side of ['before', 'after']) {
   $(`#${side}Snapshot`).addEventListener('change', async (event) => {
     const current = ++fileRequests[side]
     const file = event.target.files?.[0]
+    $('#sameSessionSet').checked = false
     snapshots[side] = null
+    renderLoadedComparison()
     if (!file) {
-      $('#comparison').textContent = '选择之前和当前的快照后显示变化。'
       return
     }
     try {
@@ -107,22 +113,22 @@ for (const side of ['before', 'after']) {
       const parsed = parseReliabilitySnapshot(JSON.parse(await file.text()))
       if (current !== fileRequests[side]) return
       snapshots[side] = parsed
-      $('#comparison').innerHTML = snapshots.before && snapshots.after
-        ? renderComparison(compareReliabilitySnapshots(snapshots.before, snapshots.after))
-        : '<p class="rel-coverage">还需选择另一份快照。</p>'
+      renderLoadedComparison()
     } catch {
       if (current !== fileRequests[side]) return
       $('#comparison').textContent = '无法读取该快照：请选择格式正确、大小不超过 2 MiB 的匿名快照。'
     }
   })
 }
+$('#sameSessionSet').addEventListener('change', renderLoadedComparison)
 $('#clearComparison').addEventListener('click', () => {
   for (const side of ['before', 'after']) {
     fileRequests[side]++
     snapshots[side] = null
     $(`#${side}Snapshot`).value = ''
   }
-  $('#comparison').textContent = '选择之前和当前的快照后显示变化。'
+  $('#sameSessionSet').checked = false
+  renderLoadedComparison()
 })
 
 async function load(refresh = false) {

@@ -48,7 +48,7 @@ export function coverageMessage(coverage) {
     `尾部范围 ${coverage.partial}`,
     `受会话上限影响未扫描 ${coverage.unscanned}`,
   ]
-  if (coverage.rawEvents > 0) bits.push(`未知事件 ${coverage.rawEvents}`)
+  if (coverage.rawEvents > 0) bits.push(`raw 事件 ${coverage.rawEvents}（未识别 ${coverage.opaqueRawEvents ?? coverage.rawEvents}）`)
   if (coverage.truncatedEvents > 0) bits.push(`截断事件 ${coverage.truncatedEvents}`)
   if (coverage.decoderIssues > 0) bits.push(`解码提示 ${coverage.decoderIssues}`)
   return `${bits.join(' · ')}。未覆盖部分不能当作零问题；重试启动后无活动是暂时观察。`
@@ -86,9 +86,18 @@ export function renderPattern(pattern) {
 
 export function renderComparison(comparison) {
   const names = { new: '新增观察', increased: '记录增加', decreased: '记录减少', unchanged: '相同', not_observed: '当前未观察到' }
+  const warnings = new Set(comparison.warnings ?? [])
+  const sessionSetUnverified = warnings.has('session_set_unverified')
+  const coverageIncompatible = warnings.has('coverage_incomplete') || warnings.has('coverage_mismatch')
   const notice = comparison.comparable
     ? '覆盖一致；下表只描述观察计数变化，不代表问题已修复。'
-    : '覆盖不完整或不一致，不能据此判断回归通过或修复成功。'
+    : sessionSetUnverified && coverageIncompatible
+      ? '请先确认两份快照来自同一批会话；同时覆盖不完整或不一致，不能据此判断回归通过或修复成功。'
+      : sessionSetUnverified
+        ? '请先确认两份快照来自同一批会话；未确认前不能比较观察记录数量。'
+        : coverageIncompatible || warnings.size === 0
+          ? '覆盖不完整或不一致，不能据此判断回归通过或修复成功。'
+          : '快照无效或模式定义不兼容，不能据此判断回归通过或修复成功。'
   const rows = comparison.patterns.map((item) => `<tr><td>${escapeHtml(RUNTIME_LABEL[item.runtime] ?? item.runtime)} · ${escapeHtml(RELIABILITY_KIND_LABEL[item.kind] ?? item.kind)}<div class="rel-dimensions">${renderDimensions(item.dimensions)}</div></td><td>${item.beforeCount}</td><td>${item.afterCount}</td><td>${item.delta > 0 ? '+' : ''}${item.delta}</td><td>${escapeHtml(names[item.change] ?? item.change)}</td></tr>`).join('')
   return `<p class="rel-coverage" role="status">${notice}</p>${rows ? `<div class="rel-table-scroll"><table class="rel-table"><thead><tr><th>模式</th><th>之前</th><th>当前</th><th>变化</th><th>观察</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="rel-coverage">两份快照均无这些模式。</p>'}`
 }

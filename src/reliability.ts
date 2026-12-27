@@ -50,7 +50,10 @@ export type ReliabilityCoverage = {
   unscanned: number
   full: number
   tail: number
+  /** All raw events retained by the decoder, including known DSH internal telemetry. */
   rawEvents: number
+  /** Raw events whose meaning is unknown to the adapter; known dsh-internal markers are excluded. */
+  opaqueRawEvents: number
   truncatedEvents: number
   decoderIssues: number
   warnings: string[]
@@ -215,7 +218,7 @@ export function analyzeReliabilitySession(input: ReliabilitySessionInput): Relia
       }
       if (record.status !== 'started' || input.partial || !record.scheduled || !record.started) continue
       // Unknown/truncated rows after the start could hide an activity observation.
-      if (input.events.some((event) => event.kind === 'raw' && event.seq > record.started!.seq)) continue
+      if (input.events.some((event) => event.kind === 'raw' && event.seq > record.started!.seq && !(input.runtime === 'dsh' && event.data['stream'] === 'dsh-internal'))) continue
       if ((input.diagnostics?.truncatedEvents ?? 0) > 0) continue
       if ((input.diagnostics?.issues.length ?? 0) > 0) continue
       const dimensions = retryDimensions(record)
@@ -275,6 +278,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
     full: 0,
     tail: 0,
     rawEvents: 0,
+    opaqueRawEvents: 0,
     truncatedEvents: 0,
     decoderIssues: 0,
     warnings: [],
@@ -296,6 +300,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
         coverage.full++
       }
       coverage.rawEvents += decoded.diagnostics.rawEvents
+      coverage.opaqueRawEvents += decoded.events.filter((event) => event.kind === 'raw' && !(session.runtime === 'dsh' && event.data['stream'] === 'dsh-internal')).length
       coverage.truncatedEvents += decoded.diagnostics.truncatedEvents
       coverage.decoderIssues += decoded.diagnostics.issues.length
       const input: ReliabilitySessionInput = {
@@ -333,7 +338,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
   if (coverage.partial > 0) coverage.warnings.push('partial_tail_unread_head')
   if (coverage.skipped > 0) coverage.warnings.push('some_sessions_unreadable')
   if (coverage.unscanned > 0) coverage.warnings.push('session_limit_reached')
-  if (coverage.rawEvents > 0) coverage.warnings.push('raw_events_present')
+  if (coverage.opaqueRawEvents > 0) coverage.warnings.push('opaque_raw_events_present')
   if (coverage.truncatedEvents > 0) coverage.warnings.push('truncated_events_present')
   if (coverage.decoderIssues > 0) coverage.warnings.push('decoder_issues_present')
 
