@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A reliability page groups cross-session tool failures, unknown results, and DSH retry record issues with exact event links and scan coverage.
 - `blackbox case capture/verify` saves strictly redacted structural classification cases with mode 0600; offline verification never runs an agent.
 - `blackbox reliability snapshot/compare` exports schema v2 anonymous snapshots with separate raw and opaque raw counts. Comparisons require confirmation of the same session set and block the regression gate when coverage is incomparable.
+- The current comparator rejects schema v1 snapshots; cross-version acceptance must audit legacy raw coverage explicitly instead of silently treating an old snapshot as v2.
 - The page downloads redacted cases and anonymous snapshots and compares selected snapshots locally in the browser.
 
 ## [0.2.1] - 2026-12-05

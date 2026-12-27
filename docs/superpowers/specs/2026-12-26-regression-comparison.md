@@ -4,7 +4,7 @@
 
 ## Snapshot
 
-可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较前需重新导出。
+可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
 
 ## 比较
 
@@ -30,6 +30,7 @@ CLI：
 - `--fail-on-increase` 的通过、增长失败、不可比三类退出码各有 CLI 集成测试。
 - 浏览器选取 before/after 文件后显示变化和 coverage warning；取消/损坏文件不泄漏内容、不误显为零。
 - 真实 DSH snapshot 只在 coverage 完整且兼容时作为真实前后比较依据；coverage 不完整时必须拒绝结论并明确记录 warning。不提交 snapshot 或 session refs。
+- 跨版本验收若遇到 schema v1 baseline，可在验收脚本中使用 baseline 版本自己的 decoder 重新读取同一 cohort、审计每条 raw marker，再生成仅供该次验收的 v2 投影；不得改变 baseline patterns 或丢弃未识别 raw。原始 v1 仍须被产品 comparator 拒绝；投影后 coverage 不完整时仍必须阻断。
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
 
 ## 非目标

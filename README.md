@@ -105,6 +105,8 @@ blackbox reliability compare --before <之前.json> --after <当前.json> --same
 
 比较只说明记录数量的变化，不推断根因或自动宣称修复。快照只保留匿名聚合计数，无法证明两份快照来自同一批会话；比较前必须确认并传入 `--same-session-set`（网页中勾选同一批会话确认项）。`--fail-on-increase` 在覆盖完整、相同且已确认会话集合后，发现增长时返回 1；coverage 不可比或未确认会话集合时返回 2，避免把缺失数据或不同数据集当作改善。
 
+快照 schema 版本也必须兼容。当前比较器拒绝旧 schema v1；升级后请重新导出同一 schema 下的 baseline 和 candidate。会话集合确认不能绕过格式或 coverage 门禁。
+
 ## 支持的数据源
 
 | 来源 | 本地记录 | 支持情况 |

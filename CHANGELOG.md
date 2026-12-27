@@ -14,6 +14,7 @@
 - 可靠性页聚合跨会话工具失败、未知结果和 DSH 重试问题，并提供精确事件回链与覆盖说明。
 - `blackbox case capture/verify` 保存严格脱敏、权限 0600 的结构分类回归用例；离线复验不运行 agent。
 - `blackbox reliability snapshot/compare` 导出 schema v2 匿名快照，分别报告 raw 与 opaque raw；比较前需确认同一会话集合，coverage 不可比时回归门禁阻断。
+- schema v1 快照会被当前比较器拒绝；跨版本验收必须先明确审计旧版 raw coverage，不能静默把旧快照当成 v2。
 - 页面支持下载脱敏用例、匿名快照与浏览器本地前后比较。
 
 ## [0.2.1] - 2026-12-05

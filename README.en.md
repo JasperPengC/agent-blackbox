@@ -105,6 +105,8 @@ blackbox reliability compare --before <before.json> --after <after.json> --same-
 
 A comparison reports count changes; it does not infer causes or automatically claim a fix. Anonymous snapshots do not contain session references, so the tool cannot verify that both snapshots cover the same sessions. Confirm this before comparing with `--same-session-set` (or check the matching box in the UI). `--fail-on-increase` exits with code 1 when coverage is complete and the session set has been confirmed, and code 2 when coverage is incomparable or the session set is unconfirmed.
 
+Snapshot schemas must also be compatible. The current comparator rejects older schema v1 snapshots; after upgrading, export a baseline and candidate with the same schema. Session-set confirmation cannot bypass schema or coverage gates.
+
 ## Supported sources
 
 | Source | Local records | Support |
