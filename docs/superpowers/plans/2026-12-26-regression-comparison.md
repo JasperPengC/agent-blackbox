@@ -107,10 +107,10 @@
 - [x] **Step 1: 盘点安全复现路径。** 现有 DSH 会话保持只读。确认可用独立临时 DSH runtime、仅 loopback 受控 provider 产生由 DSH 实际写出的 retry 日志；不调用外部 provider、不读 provider 凭据、不改用户 profile。
 - [x] **Step 2: 让生产日志 oracle 分开报告 checked / expected positive / product positive。** 重跑 99 个会话后分别记录 201 / 0 / 0，mismatch=0；全量 incomplete coverage 仍阻断。此项仅描述既有生产日志覆盖。
 - [x] **Step 3: 验证隔离 DSH-runtime 样本的修复前后版本。** 更新超时取消、worktree 保留清理与 fail-closed 网络 guard 后重跑通过：同一份 DSH 原生日志在 `e001da8` 修复前为 0、candidate 为 1、独立 oracle 为 1；2 次 loopback 请求，被拦截的非 loopback 网络操作为 0。临时目录与基线 worktree 已清理。此受控结果与生产日志 oracle 分开报告。
-- [ ] **Step 4: 在不打断用户会话的条件下验收当前 DSH UI。** 新版仪表盘、重试页签和布局可见；点击可靠性页在当前长运行 DSH host 上返回 `not found`。该 host 启动早于 `src/server.ts` 新路由，且当前有已打开的会话锁；不触发可能影响运行插件的热重载或重启。待允许安全重载/重启后确认可靠性页和 DSH 内证据流。
-- [x] **Step 5: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已同步；受控 DSH-runtime 修复前后与独立 oracle、生产日志 oracle、固定 cohort 跨版本 oracle、插件 UI 路由测试、264 项测试、typecheck、build、核心包安装/API 冒烟、插件打包和 `git diff --check` 均通过。Chrome 已验收候选可靠性 UI 与窄屏。当前运行中的 DSH host 仍未加载可靠性路由；live UI 状态如实保留为未验证并单独说明，不把自动化结果冒充宿主实机结果。候选内容已本地提交；不创建 tag、不推送、不发布。
+- [x] **Step 4: 在不打断用户会话的条件下验收当前 DSH UI。** DSH NEXT 中可靠性路由已实际打开并完成扫描；覆盖范围可见，工具失败 evidence 可跳回真实 DSH `.zstd` 会话和对应事件序号。另有真实 retry 会话无法从 Blackbox 会话切换器选入，因此 retry 正例卡片仍未验收，详见 acceptance。
+- [x] **Step 5: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已同步；受控 DSH-runtime 修复前后与独立 oracle、生产日志 oracle、固定 cohort 跨版本 oracle、插件 UI 路由测试、264 项测试、typecheck、build、核心包安装/API 冒烟、插件打包和 `git diff --check` 均通过。Chrome 已验收候选可靠性 UI 与窄屏。DSH NEXT 现场已打开可靠性页并验证扫描、coverage 和原事件跳转；retry 正例卡片、宿主内主题切换与窄窗口仍未验收，详见 Task 8 与 acceptance。本地候选不创建 tag、不推送、不发布。
 
 ### Task 8: DSH 插件路由与 live UI 验收
 
 - [x] **Step 1: 在插件宿主测试中覆盖可靠性 HTML、完整脚本依赖、API 与 prefix-stripped URL。** 自动化均通过；这证明当前源码 handler 能正确挂载，不替代运行中 DSH 的宿主集成验收。
-- [ ] **Step 2: 在允许安全 reload 后从 DSH 黑匣子入口打开 reliability 页面，确认扫描、coverage、证据跳转和主题/窄屏布局。** 当前宿主路由为旧进程内存版本，未完成此项。
+- [ ] **Step 2: 完成 DSH 宿主内的 retry 正例、主题和窄窗口验收。** reliability 页面、扫描 coverage 和原事件跳转已在 DSH NEXT 现场验证；当前会话的 retry 空态符合预期，但本机含真实 retry 调度的会话无法从 Blackbox 会话切换器选入。宿主内主题切换和窄窗口布局也未实测。处理会话选择路径后，再验收 retry 卡片；不把 Chrome 自动化结果当作宿主内主题/尺寸验收。

@@ -20,7 +20,7 @@
 | snapshot 跨版本回归比较 | 通过（完整 cohort 可比；全量严格阻断） | 以 `e001da8` schema v1 为 baseline、`986bf39` 的 analyzer/comparator 源码为 candidate（当前工作树只在验收脚本与文档上追加改动）。15 个 full 会话两版发现相同文件集，raw 均为 271；用 baseline 自身 decoder 重读后 opaque=0，验收专用投影后 comparator comparable=true、warnings=[]，4 个 tool-failure fingerprint 的 24 次观察均 unchanged；目标 pattern 两版都为 0。原始 v1 直接输入当前 comparator 会得到 `invalid_before_snapshot`。全量 99 会话的 9 个 tool-failure fingerprint、361 次观察均 unchanged；但 opaque raw 1,266、truncated 40、tail 1 使 comparator 以 `coverage_incomplete` 阻断。全量模式差异仅作诊断。 |
 | 本地 API 与插件挂载路径 | 通过 | API 参数、worker refresh、缓存清理、source allowlist、`/blackbox/api/case` 下载及固定错误响应自动测试通过。 |
 | DSH 前缀可靠性路由 | 通过（当前源码自动测试） | `test/plugin.test.ts` 覆盖 `/blackbox/reliability`、宿主剥前缀后的 `/reliability`、可靠性页面脚本依赖与 `/blackbox/api/reliability` fixture 扫描。 |
-| 当前运行中的 DSH UI | 未通过；等待安全 reload | 实机可见新版仪表盘、重试页签和跟随宿主主题提示；点击“可靠性模式”返回 `not found`。当前 DSH host 在可靠性静态路由加入前已启动，另有已打开的会话锁。由于热重载会重启发生变化的受管插件，且当前 core 源目录在插件链接目录外，不执行热重载或宿主重启；尚未在 live DSH 中验收可靠性扫描、coverage、证据跳转或本次候选的完整页面。 |
+| 当前运行中的 DSH UI | 部分通过（DSH NEXT 现场） | `dsh-app://app/blackbox/reliability` 实际打开并完成扫描：页面显示发现/扫描 484 个会话、未读取 0、tail 11，并展示 raw、截断与 coverage 限制。展开工具失败证据后，“打开原事件”成功进入对应真实 DSH `.zstd` 会话和事件序号。当前打开的会话没有 retry 事件，重试页签显示空态符合预期。另确认本机 DSH 有含 retry 调度的真实会话，但 Blackbox 会话切换器搜不到它，故真实 UI 的 retry 正例卡片尚未验收。页面显示跟随宿主（当前深色）；本轮未在 DSH 宿主内切换主题或改窗口尺寸。 |
 | 浏览器界面 | 通过（本机 Chrome 自动化验收） | 有头/无头浏览器均不改扩展设置；本轮用本机 Chrome 自动化实例分别检查 1280×900 与 390×844。可靠性页实际扫描本机 DSH/Claude Code/Codex 记录并显示 coverage；另用受控完整 coverage report 与 schema v2 快照，通过 Playwright `setInputFiles` 验证未确认时提示先确认、确认后可比较、替换快照会重置确认；选择快照后没有新增网络请求，390px 下 document/body 宽均为 390px、无横向溢出，页面未捕获到未处理异常。该交互测试使用网页 file input 自动注入文件，没有打开操作系统原生文件选择器；本机 Chrome 扩展的文件访问设置未修改。 |
 
 ## 自动验证
@@ -44,6 +44,6 @@
 
 真实日志中一个 DSH 会话超过完整读取阈值；40 个事件被截断；6,915 条 raw 中，1,266 条 opaque/未识别，5,649 条是 adapter 明确标记的内部遥测。全量 snapshot 比较因此保守阻断。15 个完整会话子集已做真实跨版本比较且未见工具失败回归，但这批会话没有 retry-started-without-activity 模式；目标 retry 修复仍没有真实 DSH 命中样本。“没有被记录到”不能被当成“没有问题”。
 
-生产 DSH 会话只读扫描仍无目标正例；这与隔离 runtime 样本分开报告。安全复现路径使用本机 DSH runtime 和只监听 loopback 的受控 provider，由 DSH 自己持久化 retry 事件，因此没有真实 provider 账单或用户会话中断。同一原生日志在修复前命中 0、candidate 与独立 oracle 命中 1，证明这条受控 DSH 持久化路径上的版本差异；不代表生产 provider 或历史用户会话已出现该模式。固定 fixture 对照、生产真实日志 oracle 与 coverage 阻断仍分别保留。运行中的 DSH UI 目前未能打开可靠性页，路由级源码测试通过不替代宿主集成验收。
+生产 DSH 会话只读扫描仍无目标正例；这与隔离 runtime 样本分开报告。安全复现路径使用本机 DSH runtime 和只监听 loopback 的受控 provider，由 DSH 自己持久化 retry 事件，因此没有真实 provider 账单或用户会话中断。同一原生日志在修复前命中 0、candidate 与独立 oracle 命中 1，证明这条受控 DSH 持久化路径上的版本差异；不代表生产 provider 或历史用户会话已出现该模式。固定 fixture 对照、生产真实日志 oracle 与 coverage 阻断仍分别保留。DSH NEXT 现场已验证可靠性路由、扫描 coverage 与原事件跳转；真实 retry 会话无法从 Blackbox 会话切换器选入，因此真实 UI retry 正例卡片仍未验证。宿主内主题切换和窄窗口也未实测；Chrome 自动化结果不替代这两项 DSH 宿主验收。
 
 浏览器调试面板未列入无错误结论。窄屏布局已在本机 Chrome 自动化实例按 390×844 viewport 实测，并由资源测试锁定关键断点；验收结论不包含 DevTools console-clean。
