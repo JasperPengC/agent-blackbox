@@ -74,7 +74,7 @@
     "source.duplicate_seq": 0,
     "source.invalid_json": 0,
     "source.non_object_json": 0,
-    "source.records": 260752,
+    "source.records": 260757,
     "source.retry_field.delayMs.absent": 2858,
     "source.retry_field.delayMs.number": 2859,
     "source.retry_field.failure.absent": 2858,
@@ -93,14 +93,14 @@
     "source.retry_field.turn.number": 5717,
     "source.retry.scheduled": 2859,
     "source.retry.started": 2858,
-    "source.sessions": 99,
+    "source.sessions": 100,
     "source.sessions_with_retry": 48,
     "source.subagent_catalogs": 47
   },
   "queryTimingMs": {
     "runs": 3,
-    "p50": 56.132,
-    "p95": 58.461
+    "p50": 65.126,
+    "p95": 81.687
   },
   "issues": {}
 }

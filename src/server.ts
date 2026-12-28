@@ -381,15 +381,15 @@ export function createRouter(
     return title
   }
 
-  /** /api/sessions 的短缓存：切换器每次打开都会拉，避免反复扫盘 */
-  let sessionsCache: { at: number; rows: Array<Record<string, unknown>> } | null = null
+  /** /api/sessions 的短缓存：切换器分页时共享同一份排序结果，避免反复扫盘 */
+  let sessionsCache: { at: number; sources: SourceSession[] } | null = null
   const SESSIONS_TTL = 3000
-  const sessionsList = (): Array<Record<string, unknown>> => {
-    if (sessionsCache !== null && Date.now() - sessionsCache.at < SESSIONS_TTL) return sessionsCache.rows
-    const rows = discoverAll()
-      .sort((a, b) => b.mtime - a.mtime)
-      .slice(0, 300)
-      .map((s) => {
+  const sessionsPage = (offset: number, limit: number): { sessions: Array<Record<string, unknown>>; total: number } => {
+    if (sessionsCache === null || Date.now() - sessionsCache.at >= SESSIONS_TTL) {
+      sessionsCache = { at: Date.now(), sources: discoverAll().sort((a, b) => b.mtime - a.mtime) }
+    }
+    const sources = sessionsCache.sources
+    const sessions = sources.slice(offset, offset + limit).map((s) => {
         const parts = s.file.split('/')
         const idx = parts.findIndex((p) => p === 'sessions' || p === 'projects')
         const seg = idx >= 0 ? parts[idx + 1] : undefined
@@ -410,8 +410,7 @@ export function createRouter(
           size: s.size,
         }
       })
-    sessionsCache = { at: Date.now(), rows }
-    return rows
+    return { sessions, total: sources.length }
   }
 
   const handle = (req: IncomingMessage, res: ServerResponse): void => {
@@ -490,7 +489,24 @@ export function createRouter(
           return
         }
         case '/api/sessions': {
-          json(res, { sessions: sessionsList() })
+          const limitValues = url.searchParams.getAll('limit')
+          const offsetValues = url.searchParams.getAll('offset')
+          const rawLimit = limitValues[0]
+          const rawOffset = offsetValues[0]
+          const limit = rawLimit === undefined ? 300 : Number(rawLimit)
+          const offset = rawOffset === undefined ? 0 : Number(rawOffset)
+          const valid =
+            limitValues.length <= 1 && offsetValues.length <= 1 &&
+            (rawLimit === undefined || /^\d+$/.test(rawLimit)) &&
+            (rawOffset === undefined || /^\d+$/.test(rawOffset)) &&
+            Number.isSafeInteger(limit) && limit >= 1 && limit <= 1000 &&
+            Number.isSafeInteger(offset) && offset >= 0 && offset <= 1_000_000
+          if (!valid) {
+            json(res, { error: 'invalid limit or offset' }, 400)
+            return
+          }
+          const page = sessionsPage(offset, limit)
+          json(res, { ...page, offset, limit, hasMore: offset + page.sessions.length < page.total })
           return
         }
         case '/api/health': {

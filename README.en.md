@@ -1,7 +1,7 @@
 # agent-blackbox
 
 <p align="center"><strong>A local flight recorder for AI coding sessions</strong></p>
-<p align="center">Replay what an agent did, inspect where a problem occurred, and keep real evidence as a regression you can verify again.</p>
+<p align="center">Replay what an agent did, turn an observed issue into a redacted structural case, and compare what changes afterward.</p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -76,7 +76,7 @@ Install **agent-blackbox-core**; run it with the **blackbox** command.
 
 ### 1. Replay a session and find the exact event
 
-Zoom, select, and rewind the timeline. The tool waterfall shows calls over time, and the event inspector searches and displays structured payloads. Session overviews summarize duration, tool outcomes, tokens, and cost; compare two sessions to inspect changes in tool mix and metrics.
+The replay dashboard keeps session duration, per-call tool timings, and a zoomable timeline visible. The waterfall orders calls by time, and the event inspector searches and displays structured payloads. On narrow screens, the session-comparison entry stays visible; open **Expand analysis** to reach token usage, blocking attribution, and session composition.
 
 Explicit success, explicit failure, unknown results, and calls still waiting for a response are counted separately. Failure navigation follows event sequence numbers, so events with identical timestamps remain individually addressable.
 
@@ -133,7 +133,7 @@ If you primarily work in DSH, install Blackbox as a sidebar and main-panel plugi
 dsh plugin --profile desktop add dsh-agent-blackbox
 ~~~
 
-Restart DSH to open it from the sidebar. The plugin is released separately as **dsh-agent-blackbox**; the core CLI package is **agent-blackbox-core**. See the [plugin repository](https://github.com/JasperPengC/dsh-agent-blackbox) or [plugin market](https://dsh-plugin.org/plugins/jasperpengc/dsh-agent-blackbox).
+Restart DSH to open it from the sidebar. The plugin is released separately as **dsh-agent-blackbox**; the core CLI package is **agent-blackbox-core**. See the [plugin README](integrations/dsh-plugin/README.en.md) for runtime ranges and per-version acceptance status, along with the [plugin repository](https://github.com/JasperPengC/dsh-agent-blackbox) or [plugin market](https://dsh-plugin.org/plugins/jasperpengc/dsh-agent-blackbox).
 
 ## Privacy and limits
 

@@ -1,7 +1,7 @@
 # agent-blackbox
 
 <p align="center"><strong>AI 编程会话的本地飞行记录仪</strong></p>
-<p align="center">回看 agent 做了什么，定位问题发生在哪里，再把真实证据留成可复验的回归用例。</p>
+<p align="center">回看 agent 做了什么，定位问题发生在哪里，把观察到的问题保存成脱敏结构用例，再比较之后的变化。</p>
 
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
@@ -76,7 +76,7 @@ npm 安装包名是 **agent-blackbox-core**，安装后运行 **blackbox** 命�
 
 ### 1. 回放一次会话，找到具体事件
 
-时间轴支持缩放、选择和倒带；工具瀑布按时间展示调用，事件检查器可以搜索并查看结构化 payload。会话总览汇总时长、工具结果、token 与成本，双会话视图便于对照工具构成和指标变化。
+回放区保留会话时长、工具调用耗时和可缩放时间轴；工具瀑布按时间展示每次调用，事件检查器可以搜索并查看结构化 payload。窄屏下会话对比入口仍可见，Token 曲线、阻塞归因与会话构成可从“展开分析”访问。
 
 明确成功、明确失败、结果未知和仍在等待返回会分开统计。失败导航按事件序号逐条定位，即使多个事件拥有相同时间戳也不会跳错。
 
@@ -133,7 +133,7 @@ Blackbox 读取 runtime 已经写下的本地记录，不要求为受支持的�
 dsh plugin --profile desktop add dsh-agent-blackbox
 ~~~
 
-重启 DSH 后即可从侧栏打开。插件独立发布，npm 包名为 **dsh-agent-blackbox**；核心 CLI 的 npm 包名仍为 **agent-blackbox-core**。详见 [插件仓库](https://github.com/JasperPengC/dsh-agent-blackbox) 或 [插件市场](https://dsh-plugin.org/zh/plugins/jasperpengc/dsh-agent-blackbox)。
+重启 DSH 后即可从侧栏打开。插件独立发布，npm 包名为 **dsh-agent-blackbox**；核心 CLI 的 npm 包名仍为 **agent-blackbox-core**。DSH runtime 支持范围与逐版本验收状态见[插件 README](integrations/dsh-plugin/README.md)，也可查看[插件仓库](https://github.com/JasperPengC/dsh-agent-blackbox)或[插件市场](https://dsh-plugin.org/zh/plugins/jasperpengc/dsh-agent-blackbox)。
 
 ## 隐私与限制
 

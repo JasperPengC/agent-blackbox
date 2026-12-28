@@ -52,8 +52,9 @@ npm run plugin:install     # 幂等，会先备份 profile
 
 ## 要求
 
-- DeepSeek Harness `>=0.2.0-rc.2 <0.3.0`
-- Node.js `>=22.19`
+- DSH runtime `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3` 或 `0.4.0-rc.1`（与包清单一致）
+- DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在桌面宿主实测；截至 2026-12-28，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.1`。最新 runtime 通过隔离官方 CLI Web profile 的安装、认证和路由 E2E；Chromium 中已渲染 Blackbox 路由并检查 1280×900 与 390×844 布局、同源嵌入主题变化及已显示 tooltip 更新。Electron 桌面渲染仍未在 `0.4.0-rc.1` 验收
+- 插件自身要求 Node.js `>=22.19`；DSH `0.4.0-rc.1` 宿主另要求 `^24.22.3 || >=26.13.1`
 
 ## 已知限制
 

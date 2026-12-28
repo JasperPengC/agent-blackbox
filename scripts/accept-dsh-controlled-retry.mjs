@@ -138,6 +138,7 @@ async function runDshRuntime() {
   const http = await import('node:http')
   const { createRequire, syncBuiltinESMExports } = await import('node:module')
   const dns = createRequire(import.meta.url)('node:dns')
+  const dnsPromises = createRequire(import.meta.url)('node:dns/promises')
   const originalConnect = net.Socket.prototype.connect
   const isLoopback = (host) => host === 'localhost' || host === '::1' || host.startsWith('127.') || host.startsWith('::ffff:127.')
   let blockedNetworkAttempts = 0
@@ -158,11 +159,32 @@ async function runDshRuntime() {
     const address = host === 'localhost' ? '127.0.0.1' : host
     callback(null, address, address.includes(':') ? 6 : 4)
   }
-  for (const method of ['resolve', 'resolve4', 'resolve6', 'resolveAny', 'resolveCname', 'resolveMx', 'resolveNaptr', 'resolveNs', 'resolvePtr', 'resolveSoa', 'resolveSrv', 'resolveTxt', 'reverse']) {
-    dns[method] = blockNetwork
-    dns.promises[method] = blockNetwork
+  const dnsMethods = ['resolve', 'resolve4', 'resolve6', 'resolveAny', 'resolveCaa', 'resolveCname', 'resolveMx', 'resolveNaptr', 'resolveNs', 'resolvePtr', 'resolveSoa', 'resolveSrv', 'resolveTlsa', 'resolveTxt', 'reverse']
+  for (const method of dnsMethods) {
+    for (const api of [dns, dns.promises, dnsPromises]) {
+      if (typeof api[method] === 'function') api[method] = blockNetwork
+    }
+  }
+  dns.lookup = function (host, ...args) {
+    const callback = args.at(-1)
+    if (typeof host !== 'string' || !isLoopback(host) || typeof callback !== 'function') blockNetwork()
+    const address = host === 'localhost' ? '127.0.0.1' : host
+    callback(null, address, address.includes(':') ? 6 : 4)
   }
   dns.promises.lookup = blockNetwork
+  dnsPromises.lookup = blockNetwork
+  const resolverPrototypes = new Set([dns.Resolver, dns.promises.Resolver, dnsPromises.Resolver]
+    .filter((Resolver) => typeof Resolver === 'function')
+    .map((Resolver) => Resolver.prototype))
+  for (const prototype of resolverPrototypes) {
+    for (const method of Object.getOwnPropertyNames(prototype)) {
+      if (method !== 'constructor' && typeof prototype[method] === 'function') prototype[method] = blockNetwork
+    }
+  }
+  if ([...resolverPrototypes].some((prototype) => Object.getOwnPropertyNames(prototype)
+    .some((method) => method !== 'constructor' && prototype[method] !== blockNetwork))) {
+    throw new Error('Failed to guard node:dns Resolver methods')
+  }
   const dgram = await import('node:dgram')
   for (const method of ['bind', 'connect', 'send']) dgram.Socket.prototype[method] = blockNetwork
   syncBuiltinESMExports()

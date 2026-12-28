@@ -352,6 +352,7 @@ function markDataReady() {
 
 // ── 会话切换器 ────────────────────────────────────────────────────────────
 let swSessions = null
+let swSessionsAt = 0
 let swFiltered = []
 let swIndex = 0
 let dataGen = 0
@@ -368,11 +369,24 @@ function relTime(ms) {
 }
 
 async function ensureSessions() {
-  if (swSessions) return swSessions
-  const res = await fetch(withFile('api/sessions'), { cache: 'no-store' })
-  if (!res.ok) throw new Error(`api/sessions → ${res.status}`)
-  const data = await res.json()
-  swSessions = Array.isArray(data.sessions) ? data.sessions : []
+  if (swSessions && Date.now() - swSessionsAt < 3000) return swSessions
+  const sessions = []
+  let offset = 0
+  let total = Number.POSITIVE_INFINITY
+  while (offset < total) {
+    const res = await fetch(withFile(`api/sessions?limit=300&offset=${offset}`), { cache: 'no-store' })
+    if (!res.ok) throw new Error(`api/sessions → ${res.status}`)
+    const data = await res.json()
+    const page = Array.isArray(data.sessions) ? data.sessions : []
+    const pageTotal = Number(data.total)
+    if (!Number.isSafeInteger(pageTotal) || pageTotal < 0) throw new Error('api/sessions 返回的会话总数无效')
+    total = pageTotal
+    sessions.push(...page)
+    offset += page.length
+    if (page.length === 0 || !data.hasMore) break
+  }
+  swSessions = sessions
+  swSessionsAt = Date.now()
   return swSessions
 }
 
@@ -976,7 +990,9 @@ async function refreshStatic() {
   spans = sp.spans
   series = se.buckets
   rebuildActivityTimes()
-  mark('chrome', 'spark', 'waterfall', 'timelineStatic')
+  // 缓存首屏和 live 更新都可能跨过“没有工具”的边界，布局随新数据一起更新。
+  applyDensity()
+  mark('chrome', 'spark', 'waterfall', 'timelineStatic', 'stagefeed', 'agents')
   if (spanChanged) mark('list')
   return true
 }
@@ -2957,6 +2973,12 @@ function bindEvents() {
   $('#btnPanel')?.addEventListener('click', () => {
     const open = document.body.classList.toggle('panel-open')
     $('#btnPanel').setAttribute('aria-expanded', String(open))
+  })
+  $('#btnAnalysis')?.addEventListener('click', () => {
+    const open = document.body.classList.toggle('rail-expanded')
+    $('#btnAnalysis').setAttribute('aria-expanded', String(open))
+    $('#btnAnalysis').textContent = open ? '收起分析' : '展开分析'
+    mark('spark', 'timelineStatic')
   })
   $('#btnRefresh').addEventListener('click', async () => {
     const gen = dataGen

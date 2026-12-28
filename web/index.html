@@ -246,7 +246,7 @@
     <template id="tplRail">
             <aside class="rail" aria-label="指标与归因">
               <section class="block">
-                <div class="block-head">指标</div>
+                <div class="block-head">指标<button class="pill-btn analysis-toggle" id="btnAnalysis" aria-expanded="false" aria-controls="railSpark railAttribution railSession">展开分析</button></div>
                 <div class="kpis" id="kpis">
                   <div class="kpi skeleton"></div><div class="kpi skeleton"></div>
                   <div class="kpi skeleton"></div><div class="kpi skeleton"></div>
@@ -254,17 +254,17 @@
                 </div>
               </section>
 
-              <section class="block">
+              <section class="block" id="railSpark">
                 <div class="block-head">Token 用量 <em id="sparkMeta"></em></div>
                 <div class="spark-wrap"><canvas id="spark" height="56"></canvas></div>
               </section>
 
-              <section class="block">
+              <section class="block" id="railAttribution">
                 <div class="block-head">阻塞归因 <em id="attSum"></em></div>
                 <div class="att" id="attribution"><div class="empty-slot">—</div></div>
               </section>
 
-              <section class="block">
+              <section class="block" id="railSession">
                 <div class="block-head">会话 <em id="railMetaNote"></em></div>
                 <div class="rail-kv" id="railKv"></div>
                 <div class="kinds" id="kindsDist"></div>
