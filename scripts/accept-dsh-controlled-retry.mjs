@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
+import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { zstdDecompressSync } from 'node:zlib'
 
 const scriptPath = fileURLToPath(import.meta.url)
 const repository = resolve(join(fileURLToPath(new URL('..', import.meta.url))))
@@ -14,10 +16,10 @@ if (process.argv[2] === '--runtime') {
 } else if (process.argv[2] === '--verify') {
   await verifyCapturedSession()
 } else {
-  await runAcceptance()
+  await runAcceptance({ prepareUI: process.argv[2] === '--prepare-ui' })
 }
 
-async function runAcceptance() {
+async function runAcceptance({ prepareUI = false } = {}) {
   const appCandidates = process.env.DSH_APP_PATH
     ? [resolve(process.env.DSH_APP_PATH)]
     : ['/Applications/DSH NEXT.app', '/Applications/DSH.app']
@@ -35,6 +37,7 @@ async function runAcceptance() {
   const baselineWorktree = join(temporaryRoot, 'baseline-e001da8')
   let worktreeAttempted = false
   let preserveTemporaryRoot = false
+  let cleanupFailed = false
 
   try {
     worktreeAttempted = true
@@ -60,9 +63,13 @@ async function runAcceptance() {
         TMPDIR: temporaryRoot,
         ELECTRON_RUN_AS_NODE: '1',
         BLACKBOX_DSH_ASAR: asar,
+        ...(process.env.DSH_RUNTIME_MODULE_ROOT
+          ? { BLACKBOX_DSH_MODULE_ROOT: resolve(process.env.DSH_RUNTIME_MODULE_ROOT) }
+          : {}),
         BLACKBOX_PROBE_TMP: temporaryRoot,
         BLACKBOX_CAPTURE_LOG: capturePath,
         BLACKBOX_RESULT_PATH: resultPath,
+        BLACKBOX_SESSION_COMPRESSION: prepareUI ? 'zstd' : 'none',
       },
     })
     if (runtime.error || runtime.status !== 0) {
@@ -86,7 +93,14 @@ async function runAcceptance() {
       const detail = verifier.error?.message ?? (verifier.stderr || verifier.stdout || '').trim().slice(-1200)
       throw new Error('隔离样本验收失败' + (detail ? '：' + detail : ''))
     }
-    process.stdout.write(verifier.stdout)
+    if (prepareUI && verifier.status === 0) {
+      preserveTemporaryRoot = true
+      const sessionsDir = join(temporaryRoot, 'sessions')
+      const report = JSON.parse(verifier.stdout)
+      process.stdout.write(JSON.stringify({ ...report, uiSessionsDir: sessionsDir }) + '\n')
+    } else {
+      process.stdout.write(verifier.stdout)
+    }
   } finally {
     if (worktreeAttempted) {
       const removed = spawnSync('git', ['worktree', 'remove', '--force', baselineWorktree], {
@@ -104,10 +118,11 @@ async function runAcceptance() {
         })
         if (listed.error || listed.status !== 0 || listed.stdout.includes('worktree ' + baselineWorktree)) {
           preserveTemporaryRoot = true
+          cleanupFailed = true
           console.error('临时基线 worktree 清理状态未确认；已保留目录以免破坏 Git worktree 注册：' + temporaryRoot)
         }
       }
-      if (preserveTemporaryRoot) {
+      if (cleanupFailed) {
         process.exitCode = 1
       }
     }
@@ -126,7 +141,8 @@ async function firstExistingApp(candidates) {
 }
 
 async function runDshRuntime() {
-  const base = process.env.BLACKBOX_DSH_ASAR + '/node_modules/@deepseek-ai/'
+  const moduleRoot = process.env.BLACKBOX_DSH_MODULE_ROOT
+  const base = moduleRoot ?? process.env.BLACKBOX_DSH_ASAR + '/node_modules/@deepseek-ai'
   const temporaryRoot = process.env.BLACKBOX_PROBE_TMP
   const capturedLog = process.env.BLACKBOX_CAPTURE_LOG
   const resultPath = process.env.BLACKBOX_RESULT_PATH
@@ -189,8 +205,9 @@ async function runDshRuntime() {
   for (const method of ['bind', 'connect', 'send']) dgram.Socket.prototype[method] = blockNetwork
   syncBuiltinESMExports()
 
-  const { Context } = await import(base + 'cordis/lib/index.js')
-  const { LlmAdapter } = await import(base + 'dsh-llm/lib/index.js')
+  const loadDshModule = (name) => import(pathToFileURL(join(base, name, 'lib/index.js')).href)
+  const { Context } = await loadDshModule('cordis')
+  const { LlmAdapter } = await loadDshModule('dsh-llm')
   const context = new Context()
   const server = http.createServer()
   let requests = 0
@@ -260,9 +277,9 @@ async function runDshRuntime() {
       'dsh-agent-loop',
       'dsh-llm-retry',
     ]) {
-      const plugin = await import(base + name + '/lib/index.js')
+      const plugin = await loadDshModule(name)
       await context.plugin(plugin.default ?? plugin, name === 'dsh-session-persistence-jsonl'
-        ? { root: join(temporaryRoot, 'sessions'), compression: 'none' }
+        ? { root: join(temporaryRoot, 'sessions'), compression: process.env.BLACKBOX_SESSION_COMPRESSION ?? 'none' }
         : {})
     }
 
@@ -273,6 +290,8 @@ async function runDshRuntime() {
       meta: { cwd: temporaryRoot },
     })
     sessionHandle.agent.followup({
+      id: randomUUID(),
+      role: 'user',
       content: [{ type: 'text', text: 'Local controlled retry probe.' }],
       source: { kind: 'user' },
     })
@@ -287,14 +306,14 @@ async function runDshRuntime() {
     let logPath
     for (let attempt = 0; attempt < 100; attempt++) {
       logPath = await findSessionLog(sessionDirectory)
-      if (logPath && (await readFile(logPath, 'utf8')).includes('"type":"llm/retry-started"')) break
+      if (logPath && (await readSessionLog(logPath)).includes('"type":"llm/retry-started"')) break
       await new Promise((resolveWait) => setTimeout(resolveWait, 10))
     }
-    if (!logPath || !(await readFile(logPath, 'utf8')).includes('"type":"llm/retry-started"')) {
+    if (!logPath || !(await readSessionLog(logPath)).includes('"type":"llm/retry-started"')) {
       throw new Error('DSH did not persist retry-started before the bounded deadline')
     }
     if (requests !== 2 || typeof releaseSecondRequest !== 'function') throw new Error('Expected exactly one retry request')
-    await writeFile(capturedLog, await readFile(logPath), { mode: 0o600 })
+    await writeFile(capturedLog, await readSessionLog(logPath), { mode: 0o600 })
     releaseSecondRequest()
     await withTimeout(
       sessionHandle.agent.whenIdle(),
@@ -331,7 +350,7 @@ async function findSessionLog(directory, depth = 0) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     const path = join(directory, entry.name)
-    if (entry.isFile() && entry.name === 'session.v4.jsonl') return path
+    if (entry.isFile() && (entry.name === 'session.v4.jsonl' || entry.name === 'session.v4.jsonl.zstd')) return path
     if (entry.isDirectory()) {
       const found = await findSessionLog(path, depth + 1)
       if (found) return found
@@ -340,9 +359,18 @@ async function findSessionLog(directory, depth = 0) {
   return undefined
 }
 
+async function readSessionLog(path) {
+  const content = await readFile(path)
+  return path.endsWith('.zstd') ? zstdDecompressSync(content).toString('utf8') : content.toString('utf8')
+}
+
 async function verifyCapturedSession() {
   const rows = (await readFile(process.env.BLACKBOX_CAPTURE_LOG, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   const runtimeResult = JSON.parse(await readFile(process.env.BLACKBOX_RESULT_PATH, 'utf8'))
+  const userMessages = rows.filter((row) => row.type === 'user/message')
+  if (userMessages.length !== 1 || typeof userMessages[0].data?.id !== 'string' || userMessages[0].data.role !== 'user') {
+    throw new Error('受控 DSH 样本必须包含一条带 id 的 user/message，供最新宿主打开。')
+  }
   const candidateRoot = process.env.BLACKBOX_REPOSITORY
   const baselineRoot = process.env.BLACKBOX_BASELINE
   const [candidateAdapter, candidateAnalyzer, baselineAdapter, baselineAnalyzer] = await Promise.all([

@@ -5,7 +5,7 @@
 ### Changed
 
 - Align the declared runtime range to the existing `0.2.x` line, tested `0.3.0-rc.3`, and current npm `latest` / `next` `0.4.0-rc.2`.
-- Record that `0.4.0-rc.2` passed an isolated official CLI install, plugin-manager tarball install, auth, and Blackbox route check. The Web profile rendered the dashboard fixture with its metrics, tool waterfall, analysis, comparison entry, and timeline visible at 1280×720. A separate DSH-seeded empty session confirmed the narrow 390×844 and 390×480 shell layout; rc2 retry-positive data and host-theme changes remain untested, as does Electron desktop rendering.
+- Record that `0.4.0-rc.2` passed an isolated official CLI install, plugin-manager tarball install, auth, and Blackbox route check. The Web profile rendered the dashboard fixture with its metrics, tool waterfall, analysis, comparison entry, and timeline visible at 1280×720. A separate DSH-seeded empty session confirmed the narrow 390×844 and 390×480 shell layout. In the isolated DSH desktop host, a runtime-written retry-positive session showed its 1/1 card, the plugin followed host theme changes, and a synthetic demo session showed a non-empty waterfall; a narrow desktop window with that waterfall remains unverified.
 - Load the complete session-switcher list through paginated requests so older sessions remain selectable in large local histories.
 
 ## [0.1.0] - 2026-10-25

@@ -98,30 +98,30 @@
 
 - [x] **Step 1: 固定修复前后代码版本和 cohort。** 以 `e001da8` 为 v1 baseline、当前工作树为 v2 candidate；两个 analyzer 使用同一临时 symlink root，逐项校验发现的 session file set 与扫描期间 size/mtime 稳定。
 - [x] **Step 2: 实测完整 cohort 并保守审计旧 raw。** 15 个 full 会话两版均发现同一批文件、raw 271；使用 `e001da8` 自身 decoder 重读全部 raw，opaque 为 0，再仅为验收将旧 v1 snapshot 投影为 v2。产品 comparator 原样接收 v1 时仍返回 `invalid_before_snapshot`。
-- [x] **Step 3: 实测全量日志并验证 coverage 门禁。** 100 个会话（99 full、1 tail）的全量 diagnostic comparison 显示 9 个 tool-failure fingerprints、361 次观察均 unchanged；因 opaque raw 1,267、truncated 40、tail 1，comparison 必须不可比。pattern diff 只作诊断，不宣称修复效果。
+- [x] **Step 3: 实测全量日志并验证 coverage 门禁（先前复验批次）。** 当时扫描 100 个会话（99 full、1 tail）的全量 diagnostic comparison 显示 9 个 tool-failure fingerprints、361 次观察均 unchanged；因 opaque raw 1,267、truncated 40、tail 1，comparison 必须不可比。最新计数见 Task 13 和 acceptance；pattern diff 只作诊断，不宣称修复效果。
 - [x] **Step 4: 核对目标模式的真实数据边界。** 真实 oracle 检查 201 个可比候选，预期正例 0、产品正例 0、差异 0；15 会话完整 cohort 与全量日志均无目标模式。固定 scheduled→started→allowlisted internal raw→EOF fixture 的独立预期为 1，`e001da8` 修复前为 0、`986bf39` 修复后为 1。真实日志没有触发该修复，fixture 结果不代表真实收益。
 - [x] **Step 5: 更新文档并完成门禁。** 已同步 spec、README 中英文、CHANGELOG 中英文和 acceptance；跨版本脚本、270/270 测试、typecheck、build、核心包安装/API 冒烟、DSH 插件打包和 `git diff --check` 均通过，随后只做本地提交，不推送或发版。
 
 ### Task 7: 明确无真实正例时的候选验收门槛
 
 - [x] **Step 1: 盘点安全复现路径。** 现有 DSH 会话保持只读。确认可用独立临时 DSH runtime、仅 loopback 受控 provider 产生由 DSH 实际写出的 retry 日志；不调用外部 provider、不读 provider 凭据、不改用户 profile。
-- [x] **Step 2: 让生产日志 oracle 分开报告 checked / expected positive / product positive。** 重跑 100 个会话（99 full、1 tail）后分别记录 201 / 0 / 0，mismatch=0；raw 6,919、opaque 1,267、truncated 40，全量 incomplete coverage 仍阻断。此项仅描述既有生产日志覆盖。
+- [x] **Step 2: 让生产日志 oracle 分开报告 checked / expected positive / product positive（先前复验批次）。** 当时扫描 100 个会话（99 full、1 tail）后分别记录 201 / 0 / 0，mismatch=0；raw 6,919、opaque 1,267、truncated 40，全量 incomplete coverage 仍阻断。最新计数见 Task 13 和 acceptance；此项仅描述既有生产日志覆盖。
 - [x] **Step 3: 验证隔离 DSH-runtime 样本的修复前后版本。** 更新超时取消、worktree 保留清理与 fail-closed 网络 guard 后重跑通过：同一份 DSH 原生日志在 `e001da8` 修复前为 0、candidate 为 1、独立 oracle 为 1；2 次 loopback 请求，被拦截的非 loopback 网络操作为 0。临时目录与基线 worktree 已清理。此受控结果与生产日志 oracle 分开报告。
 - [x] **Step 4: 在不打断用户会话的条件下验收当前 DSH UI。** DSH NEXT 中可靠性路由已实际打开并完成扫描；覆盖范围可见，工具失败 evidence 可跳回真实 DSH `.zstd` 会话和对应事件序号。另有真实 retry 会话无法从 Blackbox 会话切换器选入，因此 retry 正例卡片仍未验收，详见 acceptance。
-- [x] **Step 5: 同步候选门槛文档、运行完整检查并本地提交。** README、spec、plan、acceptance 和 changelog 已同步；受控 DSH-runtime 修复前后与独立 oracle、生产日志 oracle、固定 cohort 跨版本 oracle、插件 UI 路由测试、270 项测试、typecheck、build、核心包安装/API 冒烟、插件打包和 `git diff --check` 均通过。Chrome 已验收候选可靠性 UI 与窄屏。当前 worktree 插件已加载到 DSH NEXT，AX/截图确认主要回放区可见；当前样本 retry 为空态符合预期，真实 retry 正例卡片、宿主内主题切换与桌面窄窗口仍未验收，详见 Task 8 与 acceptance。本地候选不创建 tag、不推送、不发布。
+- [x] **Step 5: 同步候选门槛文档并运行当时的完整检查。** README、spec、plan、acceptance 和 changelog 已同步；受控 DSH-runtime 修复前后与独立 oracle、生产日志 oracle、固定 cohort 跨版本 oracle、插件 UI 路由测试、270 项测试、typecheck、build、核心包安装/API 冒烟、插件打包和 `git diff --check` 均通过。Chrome 已验收候选可靠性 UI 与窄屏。当时 DSH NEXT 的 retry 卡片、宿主主题和桌面窄窗口尚未覆盖；后续证据统一记录在 Task 11、Task 13 和 acceptance。本地候选不创建 tag、不推送、不发布。
 
 ### Task 8: DSH 插件路由与 live UI 验收
 
 - [x] **Step 1: 在插件宿主测试中覆盖可靠性 HTML、完整脚本依赖、API 与 prefix-stripped URL。** 自动化均通过；这证明当前源码 handler 能正确挂载，不替代运行中 DSH 的宿主集成验收。
-- [ ] **Step 2: 完成 DSH 宿主内的 retry 正例、主题和窄窗口验收。** reliability 页面、扫描 coverage 和原事件跳转已在 DSH NEXT `2.0.29-next` / runtime `0.3.0-rc.3` 现场验证；当前 worktree 插件已加载，AX/截图确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见。当前样本的 retry 空态符合预期，真实 retry 正例卡片仍未验收。切换器全局 300 条上限已改为分页，306 个 DSH-only fixture 证明旧会话可出现在第二页。本地候选 Chromium 在 1280×720、390×844、390×600 与 390×480 下完成布局验收；DSH `0.4.0-rc.1` Web profile 在 1280×900 和 390×844 验证父页面 `color-scheme` 明暗变更与已显示 tooltip 双向更新。最新 DSH `0.4.0-rc.2` Web profile 已加载当前 tarball，1280×720 fixture 实际可见会话指标、工具瀑布、分析、对比入口与时间轴；独立 DSH 空会话在 390×844 与 390×480 确认窄屏结构和时间轴可见，但不含工具数据。最新 rc2 尚未覆盖宿主主题或 Electron 桌面。Task 8 保持未完成。
+- [ ] **Step 2: 完成最新 DSH 桌面宿主验收。** DSH NEXT `2.0.29-next` / runtime `0.3.0-rc.3` 的可靠性路由、coverage 与事件跳转已现场验证。最新 DSH `0.4.0-rc.2` 隔离桌面宿主已实际打开 DSH runtime 写入的 retry-positive 会话，并显示 1/1 retry 卡片；宿主明暗主题切换时插件同步变化。另一个合成演示会话在桌面显示 4 次工具调用的非空瀑布和时间轴。切换器分页用 306 个 DSH-only fixture 证明全局 300 条以外的旧会话可在第二页找到。Chromium 与 RC2 Web profile 的四种窄屏布局已验收，但最新桌面宿主的窄窗非空瀑布仍未验收，因此本步骤整体保持未完成。
 
 ### Task 9: 核对并验证最新 DSH runtime 兼容性
 
 - [x] **Step 1: 直接核对 npm registry tags 与 engine。** 2026-12-29 官方 registry `latest` / `next` 均为 `@deepseek-ai/dsh@0.4.0-rc.2`；Node engine 为 `^24.22.3 || >=26.13.1`。
 - [x] **Step 2: 收紧插件支持范围并同步文档。** package manifest 与中英文 README 对齐为原 `0.2.x` 范围、现场宿主验证的 `0.3.0-rc.3` 和最新 `0.4.0-rc.2`；不再把未经逐版本验证的 prerelease 全线写成已支持。
-- [x] **Step 3: 用最新官方 DSH CLI/Web profile 做隔离插件 E2E。** Node `24.22.3` 下通过官方插件管理器安装 packed tarball；未认证路由 401、token exchange 303，认证后的首页和 Blackbox route 均 200。隔离 Web profile 在 Chromium 中实际渲染打包插件的 dashboard fixture，1280×720 下会话指标、工具瀑布、分析区、对比入口和时间轴可见；另用 DSH 自带空会话检查 390×844 与 390×480 窄屏结构及时间轴。该空会话没有工具调用数据；rc2 宿主主题变化与 Electron 桌面仍未验收。
+- [x] **Step 3: 用最新官方 DSH CLI/Web profile 做隔离插件 E2E。** Node `24.22.3` 下通过官方插件管理器安装 packed tarball；未认证路由 401、token exchange 303，认证后的首页和 Blackbox route 均 200。隔离 Web profile 在 Chromium 中实际渲染打包插件的 dashboard fixture，1280×720 下会话指标、工具瀑布、分析区、对比入口和时间轴可见；另用 DSH 自带空会话检查 390×844 与 390×480 窄屏结构及时间轴。空会话没有工具调用数据；RC2 桌面 retry 卡片、主题跟随与合成非空瀑布的另行验收见 Task 11。
 - [x] **Step 4: 修复受控 retry 验收的 DNS Resolver 网络保护。** 对 `node:dns` 与 `node:dns/promises` Resolver 原型上的查询方法一并安装阻断器；2026-12-28 重跑完整受控 runtime acceptance 通过：`requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`。临时目录与 baseline worktree 已清理。
-- [x] **Step 5: 修复已显示主题提示的同步并加回归。** DSH 改变主题时已显示的 tooltip 立即更新；主题与 tooltip 定向测试通过。当前 worktree 插件已加载到桌面 DSH，但 Electron 宿主主题切换仍未实测。
+- [x] **Step 5: 修复已显示主题提示的同步并加回归。** DSH 改变主题时已显示的 tooltip 立即更新；主题与 tooltip 定向测试通过。RC2 隔离桌面宿主中已确认浅色到深色切换后插件同步；非空瀑布的桌面窄窗仍由 Task 11 单独跟踪。
 - [x] **Step 6: 运行最终全门禁、复核 diff 并本地提交。** `npm test` 270/270、typecheck、build、`verify:pack`、`plugin:pack` 与受控 retry oracle 均通过：`requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`。文档 diff 已复核并随本地提交完成；独立插件仓库的发布产物不属于本仓库的 `plugin:pack` 验收。保持本地，不推送、不打 tag、不发布。
 - [x] **Step 7: 刷新最新 DSH rc2 候选证据并同步本地文档。** 2026-12-29 registry 核对发现 `latest` / `next` 从 rc1 前进到 `0.4.0-rc.2`；更新插件 peer range、回归断言、中英文说明，并在 Node `24.22.3` 下重新安装插件 tarball，验收认证路由、1280×720 fixture 与 390×844 / 390×480 空会话布局。修正预期值后全套 270 测试、typecheck、build、核心包 smoke、插件包构建和受控 retry oracle 均通过；本次文档与 manifest 更新单独本地提交，保持不推送、不发布。
 
@@ -131,4 +131,28 @@
 - [x] **Step 2: 修复状态刷新和窄屏区域入口。** 刷新后重新计算密度并安排执行流、最近事件和瀑布渲染；窄屏保留对比入口，为曲线、阻塞归因和会话构成提供展开分析入口；增加时间轴空间并平衡窄屏执行流/瀑布高度，矮屏展开分析改为覆盖层以免挤压瀑布。
 - [x] **Step 3: 建立状态边界回归并实测 Chromium。** 3 个实际函数 VM 回归覆盖空→有、有→空和 agent 数变化；先红后绿。1280×720、390×844、390×600 与 390×480 浏览器验收均无横向溢出；390×844 瀑布列表约 165px，分析展开后约 73px，时间轴 73px。390×480 的分析覆盖层不压缩回放区，关闭时瀑布约 59px、时间轴 57px。
 - [x] **Step 4: 修正实时投影测试 VM 对新依赖的 mock，重跑完整门禁。** 先前 6 项测试失败是 VM 未 mock 新增的 `applyDensity()`，异常被 `liveTick()` 捕获；补 mock 后 dashboard density + live-projection 定向测试 9/9 通过，完整 `npm test` 270/270、typecheck、build 通过。
-- [x] **Step 5: 将当前 worktree 插件实际挂入桌面 DSH，验收真实回放与窄屏 Chromium 布局，并完成门禁。** DSH 桌面现场确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见；Chromium 覆盖 1280×720、390×844、390×600 与 390×480，无横向溢出且矮屏分析覆盖层不压缩回放区。桌面 DSH 窄窗口、宿主主题切换与真实 retry 正例仍未验收，分别记录为边界；Web/Chromium 结果不替代 Electron 宿主验收。完整测试、构建、打包与受控 retry oracle 均通过；只做本地提交，不推送、打 tag 或发布。
+- [x] **Step 5: 将当前 worktree 插件实际挂入桌面 DSH，验收真实回放与窄屏 Chromium 布局，并完成门禁。** DSH 桌面现场确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见；Chromium 覆盖 1280×720、390×844、390×600 与 390×480，无横向溢出且矮屏分析覆盖层不压缩回放区。桌面 DSH 窄窗口、宿主主题切换与真实 retry 正例仍未验收，分别记录为边界；Web/Chromium 结果不替代 DSH 桌面宿主验收。完整测试、构建、打包与受控 retry oracle 均通过；只做本地提交，不推送、打 tag 或发布。
+
+### Task 11: 将受控 retry 正例接入隔离 DSH UI 验收
+
+**Goal:** 让 DSH 自己持久化的 loopback-only retry 正例在隔离 DSH UI 中真实显示，并核对非空窄屏瀑布、宿主主题变化和候选卡片；不读取或改动用户 profile/session。
+
+- [x] **Step 1: 扩展受控 harness 的隔离产物模式。** `--prepare-ui` 在临时目录保留 DSH zstd session 与独立 profile；正常 CLI oracle 默认仍清理临时数据。验证器额外 fail-closed 要求唯一 `user/message` 具有 RC2 所需 `id` 和 `role`，确保桌面宿主能打开测试历史。
+- [x] **Step 2: 用当前 `latest`/`next` DSH profile 安装主仓候选 tarball。** DSH `0.4.0-rc.2` 隔离桌面实际打开新生成的 retry-positive session，重试页签显示 1/1 条卡片，与 CLI oracle 的 1 次命中一致；独立插件包另由 Task 12 通过 tarball 做 API/静态资源 smoke。
+- [ ] **Step 3: 对最新 DSH 桌面中的非空会话验证窄窗。** 合成演示会话已在桌面显示 4 次工具调用的非空瀑布和时间轴，RC2 Web profile 的 390×844 与 390×480 空会话也通过结构检查；但最新 DSH 桌面宿主内的非空窄窗尚未可靠设置并验收。该缺口不能由 Web viewport 结果替代。
+- [x] **Step 4: 验证当前官方 DSH 的宿主主题变化。** DSH `0.4.0-rc.2` 隔离桌面 profile 中已打开的插件在宿主浅色/深色切换后同步变化；已显示主题提示的文案同步由回归测试覆盖。Web profile 与桌面宿主结果分别记录，不互相替代。
+- [x] **Step 5: 保存匿名证据并记录边界。** 记录了宿主版本、卡片/主题结果和布局边界；隔离 retry session 与合成 fixture 留在临时目录供本机复看，原始 session、路径和会话标识均未纳入仓库，真实用户 profile 未参与验收。
+
+### Task 12: 同步并验证独立 DSH 插件候选包
+
+- [x] **Step 1: 在独立插件仓库的本地 feature worktree 中同步主仓候选 core/web。** 保留独立仓库宿主入口和 package identity；候选版本按已发布 `0.2.0` 的新增功能升级为 `0.3.0`，peer range 精确声明已验版本。
+- [x] **Step 2: 同步双语 README / CHANGELOG 和独立包回归测试。** 明确内置核心版本、兼容范围、retry/reliability/UI 功能，并记录 RC2 桌面 retry 卡片与主题实测、非空瀑布和未完成窄窗边界。
+- [x] **Step 3: 运行独立包完整测试与 tarball 安装 smoke。** 独立包 `npm test` 9/9 通过；`npm run verify:pack` 解包 80 个文件并从 tarball 安装，检查宿主入口、静态资源、有效 `/api/retries` 与 `/api/reliability` 终态响应 shape。两项测试均把 DSH/Claude/Codex runtime roots 指向临时空目录，不扫描真实会话；独立复审通过。候选 tarball SRI 为 `sha512-yW9aAPPGPO6dQixwkKWuOodtQDj3buTia6+dTRtG9yJgQUyfgA36Jy5pYu+e7FAnkXy3fZma+lGfWHyqNSdBVw==`。
+- [x] **Step 4: 本地提交独立插件候选变更。** 核心同步提交为 `4ef9a5a`，位于 `feat/sync-v0.3.0`；未推送、未打 tag、未发布。
+
+### Task 13: 汇总本地候选门禁并同步文档
+
+- [x] **Step 1: 按当前官方 dist-tags 重查 DSH registry 和 Node engine。** 2026-12-30 `npm view` 结果：`latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`；rc2 engine 为 `^24.22.3 || >=26.13.1`。本轮只把 rc2 作为 latest/next 的已验版本，alpha 不纳入兼容声明。
+- [x] **Step 2: 完整重跑主仓门禁。** `npm test` 271/271、typecheck、build、core tarball smoke、主仓插件打包、独立插件测试 9/9 与 80-file tarball smoke、跨版本 cohort oracle、生产 DSH retry oracle、受控 retry oracle、父子合并 retry oracle 和 `git diff --check` 均通过；全量 comparator 按 opaque/truncated/tail coverage 保持 `coverage_incomplete` 阻断。最新 retry oracle 检查 201 个可比候选，expected/product positives 为 0/0；受控 oracle `requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`；retry 查询 p50 62.559 ms、p95 70.277 ms。
+- [x] **Step 3: 更新 README、spec、plan 与 acceptance。** 文档区分已通过、预期 coverage 阻断和未覆盖 DSH 桌面窄窗/真实日志边界；RC2 桌面 retry 卡片、主题跟随和合成非空瀑布已写入证据。由于全量 comparator coverage、真实 retry-positive 以及最新桌面非空窄窗仍有阻断，候选未标为完全通过。
+- [x] **Step 4: 完成主仓本地提交并确认两个仓库工作树干净。** 主仓和独立插件均本地提交；确认双仓工作树干净。保持本地，不推送、不打 tag、不发布。

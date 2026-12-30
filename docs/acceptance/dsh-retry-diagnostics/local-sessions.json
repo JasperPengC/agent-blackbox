@@ -3,7 +3,7 @@
   "metrics": {
     "adapter.activity_source_unmatched": 0,
     "adapter.activity.attempt": 3326,
-    "adapter.activity.message": 38119,
+    "adapter.activity.message": 38125,
     "adapter.missing_source_seq": 0,
     "adapter.retry_source_unmatched": 0,
     "adapter.retry.scheduled": 2859,
@@ -70,11 +70,11 @@
     "real_http.status_200": 1,
     "real_http.status_error": 0,
     "source.activity.attempt": 3326,
-    "source.activity.message": 38119,
+    "source.activity.message": 38125,
     "source.duplicate_seq": 0,
     "source.invalid_json": 0,
     "source.non_object_json": 0,
-    "source.records": 260757,
+    "source.records": 260824,
     "source.retry_field.delayMs.absent": 2858,
     "source.retry_field.delayMs.number": 2859,
     "source.retry_field.failure.absent": 2858,
@@ -93,14 +93,14 @@
     "source.retry_field.turn.number": 5717,
     "source.retry.scheduled": 2859,
     "source.retry.started": 2858,
-    "source.sessions": 100,
+    "source.sessions": 101,
     "source.sessions_with_retry": 48,
     "source.subagent_catalogs": 47
   },
   "queryTimingMs": {
     "runs": 3,
-    "p50": 65.126,
-    "p95": 81.687
+    "p50": 62.559,
+    "p95": 70.277
   },
   "issues": {}
 }

@@ -115,7 +115,7 @@ blackbox reliability compare --before <之前.json> --after <当前.json> --same
 
 | 来源 | 本地记录 | 支持情况 |
 | --- | --- | --- |
-| DeepSeek Harness (DSH) | `~/.dsh/sessions/`，Zstandard 会话文件 | 支持，另有独立插件 |
+| DeepSeek Harness (DSH) | `~/.dsh/sessions/`，Zstandard 会话文件 | 支持，另有独立插件；可用 `DSH_SESSIONS_DIR` 覆盖，或将 `DSH_HOME` 指向含 `sessions/` 的目录 |
 | Claude Code | `~/.claude/projects/`，JSONL | 支持 |
 | Codex | `~/.codex/sessions/`，JSONL | 支持 |
 | ACP | Agent Client Protocol 日志 | 实验性 |

@@ -36,8 +36,18 @@ CLI：
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
 - 修复前后真实 DSH 回归若没有目标模式正例，acceptance 必须把真实 oracle 的检查数、预期正例数、产品正例数和差异数分开报告；零正例不得表述为真实修复收益。目标规则仍需在同一固定正例 fixture 上证明 baseline 失败、candidate 与独立 oracle 一致，并继续用反例确认后续 activity 撤销观察。
 - 真实 cohort 产生正例需要新的 DSH provider retry 或人为终止正在运行的会话时，不作为只读验收步骤；记录为真实覆盖边界。全量日志中的 opaque raw/truncation/tail 仍必须按 coverage 门禁阻断，不能由 fixture 结果覆盖。
-- DSH 插件兼容声明按 runtime 版本限定，并在每轮验收开始时重查官方 npm `latest` / `next` 与 Node engine。对最新精确 runtime 版本，应在隔离 profile 下安装打包插件并验收 CLI、认证和路由，再记录浏览器实际渲染的 viewport；旧 runtime 的窄屏/主题结果不能冒充新 runtime 的覆盖。Web-profile 路由和渲染验收不等于 Electron 桌面宿主验收，桌面宿主中的真实 retry 卡片、主题切换与窗口尺寸必须单独记录。
+- DSH 插件兼容声明按 runtime 版本限定，并在每轮验收开始时重查官方 npm `latest` / `next` 与 Node engine。对最新精确 runtime 版本，应在隔离 profile 下安装打包插件并验收 CLI、认证和路由，再记录浏览器实际渲染的 viewport；旧 runtime 的窄屏/主题结果不能冒充新 runtime 的覆盖。Web-profile 路由和渲染验收不等于 DSH 桌面宿主验收，桌面宿主中的真实 retry 卡片、主题切换与窗口尺寸必须单独记录。
+- retry-positive UI 验收必须由 DSH runtime 在只监听 loopback 的 stub provider 上写出会话，再放入独立的 `HOME` / `DSH_HOME` / 桌面宿主 `user-data-dir` 供 UI 加载；不得向当前用户 profile 添加测试会话或切换到真实会话来冒充正例。CLI oracle 命中 1 不等于 UI 卡片已显示；需在页面实际确认卡片与非空瀑布。
+- 若官方 npm `latest` / `next` 与本机最新 DSH 桌面应用包使用不同 DSH runtime 版本，要分别记录两者并各验其可覆盖的宿主功能；任何一方都不能替代另一方的桌面/网页证据。
 - 回放 UI 的宽屏与窄屏验收应核对核心区域实际可见高度和工具数据更新后的布局；至少覆盖 1280×720、390×844、390×600 与 390×480，并验证矮屏展开分析不会压缩回放区。仅检查没有横向溢出不足以证明耗时、时间线或对比入口可用。
+
+## 独立 DSH 插件候选包
+
+- `integrations/dsh-plugin` 是主仓维护用的私有开发副本，不能代替 `dsh-agent-blackbox` 独立仓的分发产物验收。
+- 独立仓必须从明确指定的主仓 checkout 同步构建后的 `dist`、`web` 和必要 fixture；保留独立插件自己的宿主入口、仓库信息和包名。
+- 候选包版本必须高于已发布 `0.2.0`，DSH peer range 仅列精确验收过的 runtime 版本；双语 README 与 changelog 需要说明内置核心版本、功能和覆盖边界。
+- 独立仓测试与解包后的 tarball 安装 smoke 必须确认 retry/reliability 的核心模块、页面资源与宿主挂载/API 可用。主仓私有 tarball 或独立仓源码测试不能替代独立包 tarball 的检查。
+- 本地候选验证不授予推送、打 tag 或发布权限；真实日志 coverage 阻断以及未验证的 DSH 桌面宿主范围须原样保留。
 
 ## 非目标
 

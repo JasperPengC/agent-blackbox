@@ -115,7 +115,7 @@ Snapshot schemas must also be compatible. The current comparator rejects older s
 
 | Source | Local records | Support |
 | --- | --- | --- |
-| DeepSeek Harness (DSH) | `~/.dsh/sessions/`, Zstandard session files | Supported, with a standalone plugin |
+| DeepSeek Harness (DSH) | `~/.dsh/sessions/`, Zstandard session files | Supported, with a standalone plugin; override with `DSH_SESSIONS_DIR` or set `DSH_HOME` to a directory containing `sessions/` |
 | Claude Code | `~/.claude/projects/`, JSONL | Supported |
 | Codex | `~/.codex/sessions/`, JSONL | Supported |
 | ACP | Agent Client Protocol logs | Experimental |

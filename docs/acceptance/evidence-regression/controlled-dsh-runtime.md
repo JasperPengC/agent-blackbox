@@ -1,6 +1,6 @@
 # 受控 DSH runtime 重试验收
 
-这是一个显式本地验收入口，不属于默认 npm test。它用当前安装的 DSH Electron runtime 启动临时 Cordis 组合和临时 JSONL 会话，再将同一份 DSH 写出的日志交给 e001da8 与当前源码的适配器/分类器，并用独立 raw-row oracle 对照。
+这是一个显式本地验收入口，不属于默认 npm test。它用当前安装的 DSH runtime 启动临时 Cordis 组合和临时 JSONL 会话，再将同一份 DSH 写出的日志交给 e001da8 与当前源码的适配器/分类器，并用独立 raw-row oracle 对照。
 
 ~~~sh
 node scripts/accept-dsh-controlled-retry.mjs
