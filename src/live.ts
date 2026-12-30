@@ -15,9 +15,9 @@
  */
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
+import { dshSessionsRoot } from './dsh-paths.ts'
 
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 export const SESSION_FILE = 'session.v4.jsonl.zstd'
@@ -32,7 +32,7 @@ export type SessionInfo = {
 }
 
 export function sessionsRoot(): string {
-  return process.env['DSH_SESSIONS_DIR'] ?? join(homedir(), '.dsh', 'sessions')
+  return dshSessionsRoot()
 }
 
 /** 列出所有会话（按最近修改时间倒序）。 */

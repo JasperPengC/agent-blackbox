@@ -19,6 +19,7 @@ import { existsSync, openSync, closeSync, readSync, readdirSync, readFileSync, s
 import { homedir } from 'node:os'
 import { join, basename } from 'node:path'
 import { SessionTailer, readAllFrames } from './live.ts'
+import { dshSessionsRoot } from './dsh-paths.ts'
 import type { Adapter } from './adapters/types.ts'
 import { dshTitleOf } from './dsh-titles.ts'
 import { cleanUserText } from './text.ts'
@@ -49,7 +50,7 @@ export type Roots = {
 export function defaultRoots(): Roots {
   const home = homedir()
   return {
-    dsh: process.env['DSH_SESSIONS_DIR'] ?? join(home, '.dsh', 'sessions'),
+    dsh: dshSessionsRoot(),
     claude: process.env['CLAUDE_PROJECTS_DIR'] ?? join(home, '.claude', 'projects'),
     codex: process.env['CODEX_SESSIONS_DIR'] ?? join(home, '.codex', 'sessions'),
   }
