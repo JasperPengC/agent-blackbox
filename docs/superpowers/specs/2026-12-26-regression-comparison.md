@@ -36,7 +36,7 @@ CLI：
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
 - 修复前后真实 DSH 回归若没有目标模式正例，acceptance 必须把真实 oracle 的检查数、预期正例数、产品正例数和差异数分开报告；零正例不得表述为真实修复收益。目标规则仍需在同一固定正例 fixture 上证明 baseline 失败、candidate 与独立 oracle 一致，并继续用反例确认后续 activity 撤销观察。
 - 真实 cohort 产生正例需要新的 DSH provider retry 或人为终止正在运行的会话时，不作为只读验收步骤；记录为真实覆盖边界。全量日志中的 opaque raw/truncation/tail 仍必须按 coverage 门禁阻断，不能由 fixture 结果覆盖。
-- DSH 插件兼容声明按 runtime 版本限定；最新 npm runtime 的 CLI/Web-profile 路由和渲染验收不等于 Electron 桌面宿主验收。桌面宿主中的真实 retry 卡片、主题切换与窗口尺寸必须单独记录。
+- DSH 插件兼容声明按 runtime 版本限定，并在每轮验收开始时重查官方 npm `latest` / `next` 与 Node engine。对最新精确 runtime 版本，应在隔离 profile 下安装打包插件并验收 CLI、认证和路由，再记录浏览器实际渲染的 viewport；旧 runtime 的窄屏/主题结果不能冒充新 runtime 的覆盖。Web-profile 路由和渲染验收不等于 Electron 桌面宿主验收，桌面宿主中的真实 retry 卡片、主题切换与窗口尺寸必须单独记录。
 - 回放 UI 的宽屏与窄屏验收应核对核心区域实际可见高度和工具数据更新后的布局；至少覆盖 1280×720、390×844、390×600 与 390×480，并验证矮屏展开分析不会压缩回放区。仅检查没有横向溢出不足以证明耗时、时间线或对比入口可用。
 
 ## 非目标

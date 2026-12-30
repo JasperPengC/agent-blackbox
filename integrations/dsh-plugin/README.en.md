@@ -46,9 +46,9 @@ network requests.
 
 ## Requirements
 
-- DSH runtime `>=0.2.0-rc.2 <0.3.0-0`, `0.3.0-rc.3`, or `0.4.0-rc.1` (matches the package manifest)
-- DSH NEXT `2.0.29-next` (runtime `0.3.0-rc.3`) was tested in the desktop host. As checked on 2026-12-28, the official npm registry lists `0.4.0-rc.1` as both `latest` and `next`. The latest runtime passed an isolated official CLI Web-profile install, auth, and route E2E; Chromium rendered the Blackbox route and checked 1280×900 and 390×844 layouts, same-origin embedded theme changes, and visible-tooltip updates. Electron desktop rendering on `0.4.0-rc.1` remains untested
-- The plugin itself requires Node.js `>=22.19`; a DSH `0.4.0-rc.1` host additionally requires `^24.22.3 || >=26.13.1`
+- DSH runtime `>=0.2.0-rc.2 <0.3.0-0`, `0.3.0-rc.3`, or `0.4.0-rc.2` (matches the package manifest)
+- DSH NEXT `2.0.29-next` (runtime `0.3.0-rc.3`) was tested in the desktop host. As checked on 2026-12-29, the official npm registry lists `0.4.0-rc.2` as both `latest` and `next`. Under Node `24.22.3`, the isolated official Web profile installed the local plugin tarball; the unauthenticated route returned 401, token exchange returned 303, and the authenticated home and Blackbox reliability route returned 200. Chromium rendered the bundled fixture's session metrics, tool waterfall, analysis, comparison entry, and timeline at 1280×720. A separate DSH-seeded empty session confirmed the 390×844 and 390×480 narrow shell and timeline layout; the empty session contains no tool-waterfall data. Host-theme changes were previously verified on `0.4.0-rc.1`; Electron desktop narrow-window and theme checks remain untested on `0.4.0-rc.2`
+- The plugin itself requires Node.js `>=22.19`; a DSH `0.4.0-rc.2` host additionally requires `^24.22.3 || >=26.13.1`
 
 ## Known limitations
 

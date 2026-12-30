@@ -1,6 +1,6 @@
 # 本地证据到回归闭环验收
 
-验收日期：2026-12-28（Asia/Shanghai）
+验收日期：2026-12-30（Asia/Shanghai）
 分支：`feat/evidence-regression-loop`
 候选范围：仅本地验收；`package.json` 仍为现有 `0.2.1`，尚未指定下一发版版本号；本轮不创建 tag、不推送、不发布。
 产品扫描支持本机 DSH / Claude Code / Codex；本轮独立真实日志 oracle 仅覆盖 DSH，三种 runtime 的合成适配器/API 测试通过。真实日志只读；记录不含会话路径、会话 ID、正文、secret marker 或可还原 transcript 的样本。
@@ -21,10 +21,10 @@
 | 本地 API 与插件挂载路径 | 通过 | API 参数、worker refresh、缓存清理、source allowlist、`/blackbox/api/case` 下载及固定错误响应自动测试通过。 |
 | DSH 前缀可靠性路由 | 通过（当前源码自动测试） | `test/plugin.test.ts` 覆盖 `/blackbox/reliability`、宿主剥前缀后的 `/reliability`、可靠性页面脚本依赖与 `/blackbox/api/reliability` fixture 扫描。 |
 | 主回放区实时布局 | 通过（Chromium 四种 viewport；桌面主要区域已现场确认） | 发现 `refreshStatic()` 更新 spans 后没有重新运行 `applyDensity()`，导致初始空状态下隐藏的瀑布在快照索引补齐或后续 live 更新后仍不可见。现已触发布局与执行流、最近事件、瀑布 renderer 重绘；窄屏保留会话对比，并通过“展开分析”访问 Token、阻塞归因和会话构成。Chromium 1280×720、390×844、390×600 与 390×480 均无横向溢出；390×480 的分析覆盖层不压缩回放区。当前 worktree 插件已加载到 DSH NEXT，AX/截图确认会话时长与指标、工具瀑布、分析区和时间轴可见；桌面 DSH 窄窗口仍未验收。 |
-| 官方最新 DSH runtime Web profile | 通过（CLI E2E、Chromium 渲染和窄屏；不等于 Electron 桌面验收） | 2026-12-28 直接查询官方 npm registry，`@deepseek-ai/dsh` 的 `latest` / `next` 均为 `0.4.0-rc.1`，Node engine 为 `^24.22.3 || >=26.13.1`。Node `24.22.3` 下在隔离 `HOME` / `DSH_HOME` 安装并列出本地候选 tarball；loopback Web profile 的未认证路由返回 401、token exchange 返回 303，认证后的首页和 `/blackbox/reliability` 返回 200。Chromium 实际渲染可靠性页（标题 `agent-blackbox · 可靠性模式`），1280×900 与 390×844 下 document/body 宽分别匹配视口且无横向溢出。同源嵌入验收通过父页面 `color-scheme` DOM 变更模拟宿主明暗切换：浅/深两向都更新页面主题和已显示 tooltip。遥测关闭；未调用模型，浏览器断言未输出会话内容。 |
-| DSH runtime 声明范围 | 通过（清单与文档一致） | `integrations/dsh-plugin/package.json` 与中英文 README 统一声明 `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3`、`0.4.0-rc.1`。`.3-rc.3` 有 DSH NEXT 宿主现场记录；`.4-rc.1` 有隔离官方 Cordis/WebServer 路由契约 smoke；其余范围是兼容声明，不表示每个版本都分别跑过桌面 E2E。 |
-| 本地包验收范围 | 通过（本地开发包；独立插件发布包不在本仓库构建范围） | 核心 `verify:pack` 从 tarball 安装并通过 CLI/API/静态资源冒烟；`plugin:pack` 构建当前仓库中 `private: true` 的 `dsh-agent-blackbox@0.1.1` 开发副本并通过。本地包验证不能证明独立插件仓库的已发布包 `dsh-agent-blackbox@0.2.0` 已构建或验收。本轮只做本地验收，不发布。 |
-| 当前运行中的 DSH UI | 部分通过（当前 worktree 插件已加载；真实 retry 正例与部分宿主环境未验） | 当前桌面 DSH NEXT 为 `2.0.29-next` / runtime `0.3.0-rc.3`，已加载指向当前 worktree 的插件。现场 AX/截图确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见；当前样本的 retry tab 是符合预期的空态，因此真实 retry 正例卡片仍未验收。候选分页由 306 个 DSH-only fixture 与插件测试覆盖。最新 DSH `0.4.0-rc.1` Web profile 的 Chromium iframe 已通过父页面 `color-scheme` 明暗双向变化验证页面和已显示 tooltip 同步；官方 Web profile 尺寸实测为 1280×900 与 390×844。另有本地 Chromium 候选四种 viewport 的回放布局验收记录；这些结果不代表 Electron 宿主主题设置或桌面窄窗口通过。 |
+| 官方最新 DSH runtime Web profile | 通过（rc2 CLI/认证/路由；宽屏 fixture 与窄屏结构实测；主题和 Electron 桌面仍单独待验） | 2026-12-29 直接查询官方 npm registry，`@deepseek-ai/dsh` 的 `latest` / `next` 均为 `0.4.0-rc.2`，Node engine 为 `^24.22.3 || >=26.13.1`。Node `24.22.3` 下在隔离 `HOME` / `DSH_HOME` 安装官方 CLI，通过官方插件管理器安装本地候选 tarball；未认证路由返回 401、token exchange 返回 303、认证首页和 `/blackbox/reliability` 返回 200。隔离 DSH Web profile 在 Chromium 中实际加载插件并渲染 bundled dashboard fixture；1280×720 下会话时长与指标、工具瀑布、分析区、会话对比入口、时间轴均可见。另用 DSH 自带空会话在 390×844 与 390×480 检查窄屏 shell；会话切换、对比入口、主回放区、指标和时间轴可见，但空会话没有工具瀑布数据。遥测关闭，未调用模型。宿主主题变化只在此前 rc1 验收，不代表 rc2 主题或 Electron 宿主通过。 |
+| DSH runtime 声明范围 | 通过（清单与文档一致） | `integrations/dsh-plugin/package.json` 与中英文 README 统一声明 `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3`、`0.4.0-rc.2`。`.3-rc.3` 有 DSH NEXT 宿主现场记录；`.4-rc.2` 有隔离官方 CLI、插件安装、认证、路由和 Web 面板渲染 smoke；`.4-rc.1` 有窄屏与同源宿主主题变化验收。其它范围是兼容声明，不表示每个版本都分别跑过桌面 E2E。 |
+| 本地包验收范围 | 部分（主仓开发包通过；独立插件仓库尚不是候选发布包） | 核心 `verify:pack` 从 tarball 安装并通过 CLI/API/静态资源冒烟；主仓 `plugin:pack` 构建 `private: true` 的 `dsh-agent-blackbox@0.1.1` 开发副本，且该 tarball 已由 DSH `0.4.0-rc.2` 插件管理器安装并运行。独立插件仓库 `dsh-agent-blackbox@0.2.0` 当前仍是干净 `main` / HEAD `06f772a`，自己的 8 项测试和 tarball 导入 smoke 通过，但代码未同步本轮改动且 peer range 不含 rc2；必须先同步、构建、验收独立候选包。本轮只做本地验收，不发布。 |
+| 当前运行中的 DSH UI | 部分通过（主要区域可见；真实 retry 正例与桌面部分宿主环境未验） | 当前桌面 DSH NEXT 为 `2.0.29-next` / runtime `0.3.0-rc.3`，已加载指向当前 worktree 的插件。现场 AX/截图确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见；当前样本的 retry tab 是符合预期的空态，因此真实 retry 正例卡片仍未验收。隔离 DSH `0.4.0-rc.2` Web profile 另用 bundled fixture 实际渲染确认这些区域与会话对比入口在 1280×720 可见；自带空会话在 390×844 与 390×480 确认窄屏 shell 和时间轴可见，但不含工具数据。候选分页由 306 个 DSH-only fixture 与插件测试覆盖。rc1 曾在 390×844 与父页面明暗变化下通过 Web 验收；当前桌面 DSH 的窄窗口和真实宿主主题切换仍待验证。 |
 | 浏览器界面 | 通过（本机 Chrome 自动化验收） | 有头/无头浏览器均不改扩展设置；本轮用本机 Chrome 自动化实例分别检查 1280×900 与 390×844。可靠性页实际扫描本机 DSH/Claude Code/Codex 记录并显示 coverage；另用受控完整 coverage report 与 schema v2 快照，通过 Playwright `setInputFiles` 验证未确认时提示先确认、确认后可比较、替换快照会重置确认；选择快照后没有新增网络请求，390px 下 document/body 宽均为 390px、无横向溢出，页面未捕获到未处理异常。该交互测试使用网页 file input 自动注入文件，没有打开操作系统原生文件选择器；本机 Chrome 扩展的文件访问设置未修改。 |
 
 ## 自动验证
@@ -43,7 +43,7 @@
 - 跨版本脚本中的固定边界对照 — 通过：独立 fixture oracle 预期 1，修复前 0、修复后 1。
 - `git diff --check` — 通过。
 
-修复 live-projection 测试 VM 对新增 `applyDensity()` 的缺失 mock 后，dashboard density 与 live projection 定向测试 9/9 通过。之前的失败由 VM 中未定义该函数触发，`liveTick()` 捕获异常后测试看见旧投影；不是生产实时投影回归。完整 270 项测试、核心与本地插件打包均已通过；桌面 DSH 的窄窗口、宿主主题切换和真实 retry 正例仍未验收。
+修复 live-projection 测试 VM 对新增 `applyDensity()` 的缺失 mock 后，dashboard density 与 live projection 定向测试 9/9 通过。之前的失败由 VM 中未定义该函数触发，`liveTick()` 捕获异常后测试看见旧投影；不是生产实时投影回归。完整 270 项测试、核心与本地插件打包均已通过；2026-12-29 另完成 DSH `0.4.0-rc.2` 隔离插件安装、Web-profile route/render smoke，以及 390×844 / 390×480 窄屏结构检查。桌面 DSH 的窄窗口、宿主主题切换和真实 retry 正例仍未验收；独立插件仓库候选包也未同步本轮改动。
 
 独立 oracle 与脱敏导出入口：`scripts/accept-evidence-regression.ts`。脚本仅输出匿名 metrics；临时 case/snapshot 文件写入用户私有临时目录并设为 `0600`。真实 case 复制到新的临时目录后再由 CLI verify。
 
@@ -51,6 +51,6 @@
 
 2026-12-28 复验的 100 个 DSH 会话中，一个会话超过完整读取阈值；40 个事件被截断；6,919 条 raw 中，1,267 条 opaque/未识别。全量 snapshot 比较因此保守阻断。15 个完整会话子集已做真实跨版本比较且未见工具失败回归，但这批会话没有 retry-started-without-activity 模式；目标 retry 修复仍没有真实生产 DSH 命中样本。“没有被记录到”不能被当成“没有问题”。
 
-生产 DSH 会话只读扫描仍无目标正例；这与隔离 runtime 样本分开报告。安全复现路径使用本机 DSH runtime 和只监听 loopback 的受控 provider，由 DSH 自己持久化 retry 事件，因此没有真实 provider 账单或用户会话中断。同一原生日志在修复前命中 0、candidate 与独立 oracle 命中 1，证明这条受控 DSH 持久化路径上的版本差异；不代表生产 provider 或历史用户会话已出现该模式。固定 fixture 对照、生产真实日志 oracle 与 coverage 阻断仍分别保留。当前 worktree 插件已加载到桌面 DSH NEXT，主要回放区的会话时长、工具瀑布、分析区和时间轴已现场确认可见；当前 retry 样本为空态符合预期，真实 retry 正例卡片仍待验证。最新 DSH `0.4.0-rc.1` Web profile 已完成 Chromium 页面、窄屏和模拟同源宿主主题变更验收，但真实桌面宿主中的主题切换和窄窗口仍待验证。
+生产 DSH 会话只读扫描仍无目标正例；这与隔离 runtime 样本分开报告。安全复现路径使用本机 DSH runtime 和只监听 loopback 的受控 provider，由 DSH 自己持久化 retry 事件，因此没有真实 provider 账单或用户会话中断。同一原生日志在修复前命中 0、candidate 与独立 oracle 命中 1，证明这条受控 DSH 持久化路径上的版本差异；不代表生产 provider 或历史用户会话已出现该模式。固定 fixture 对照、生产真实日志 oracle 与 coverage 阻断仍分别保留。当前 worktree 插件已加载到桌面 DSH NEXT，主要回放区的会话时长、工具瀑布、分析区和时间轴已现场确认可见；当前 retry 样本为空态符合预期，真实 retry 正例卡片仍待验证。最新 DSH `0.4.0-rc.2` Web profile 已完成官方 CLI、打包插件安装、认证路由与 1280×720 主区 fixture 渲染；RC2 空会话在 390×844 / 390×480 验证窄屏结构和时间轴，但不含工具瀑布数据。rc1 的宿主主题模拟结果保留为旧版本证据；最新 rc2 的 Electron 桌面主题和窄窗口、真实 retry 正例卡片以及独立插件仓库候选仍待验证。
 
 浏览器调试面板未列入无错误结论。窄屏布局已在本机 Chrome 自动化实例按 390×844 viewport 实测，并由资源测试锁定关键断点；验收结论不包含 DevTools console-clean。

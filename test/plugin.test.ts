@@ -304,7 +304,7 @@ test('插件清单：dsh 字段声明了 bundle patch 与 web 客户端', () => 
     dsh?: { bundle?: { patch?: string }; client?: { platform?: string } }
   }
   assert.equal(pkg.name, 'dsh-agent-blackbox')
-  const dshRange = '>=0.2.0-rc.2 <0.3.0-0 || 0.3.0-rc.3 || 0.4.0-rc.1'
+  const dshRange = '>=0.2.0-rc.2 <0.3.0-0 || 0.3.0-rc.3 || 0.4.0-rc.2'
   assert.equal(pkg.engines?.dsh, dshRange)
   assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], dshRange)
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')

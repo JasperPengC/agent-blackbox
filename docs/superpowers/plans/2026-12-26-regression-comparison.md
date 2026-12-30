@@ -113,16 +113,17 @@
 ### Task 8: DSH 插件路由与 live UI 验收
 
 - [x] **Step 1: 在插件宿主测试中覆盖可靠性 HTML、完整脚本依赖、API 与 prefix-stripped URL。** 自动化均通过；这证明当前源码 handler 能正确挂载，不替代运行中 DSH 的宿主集成验收。
-- [ ] **Step 2: 完成 DSH 宿主内的 retry 正例、主题和窄窗口验收。** reliability 页面、扫描 coverage 和原事件跳转已在 DSH NEXT `2.0.29-next` / runtime `0.3.0-rc.3` 现场验证；当前 worktree 插件已加载，AX/截图确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见。当前样本的 retry 空态符合预期，真实 retry 正例卡片仍未验收。切换器全局 300 条上限已改为分页，306 个 DSH-only fixture 证明旧会话可出现在第二页。本地候选 Chromium 在 1280×720、390×844、390×600 与 390×480 下完成布局验收；另在最新 DSH `0.4.0-rc.1` Web profile 的同源 iframe 中对 1280×900 与 390×844 验证父页面 `color-scheme` 明暗变更和已显示 tooltip 双向更新。这些 Web 渲染与 DOM 信号结果不代表 Electron 宿主主题控件或桌面窄窗口通过。Task 8 保持未完成。
+- [ ] **Step 2: 完成 DSH 宿主内的 retry 正例、主题和窄窗口验收。** reliability 页面、扫描 coverage 和原事件跳转已在 DSH NEXT `2.0.29-next` / runtime `0.3.0-rc.3` 现场验证；当前 worktree 插件已加载，AX/截图确认会话时长与指标、工具耗时瀑布、分析区和时间轴可见。当前样本的 retry 空态符合预期，真实 retry 正例卡片仍未验收。切换器全局 300 条上限已改为分页，306 个 DSH-only fixture 证明旧会话可出现在第二页。本地候选 Chromium 在 1280×720、390×844、390×600 与 390×480 下完成布局验收；DSH `0.4.0-rc.1` Web profile 在 1280×900 和 390×844 验证父页面 `color-scheme` 明暗变更与已显示 tooltip 双向更新。最新 DSH `0.4.0-rc.2` Web profile 已加载当前 tarball，1280×720 fixture 实际可见会话指标、工具瀑布、分析、对比入口与时间轴；独立 DSH 空会话在 390×844 与 390×480 确认窄屏结构和时间轴可见，但不含工具数据。最新 rc2 尚未覆盖宿主主题或 Electron 桌面。Task 8 保持未完成。
 
 ### Task 9: 核对并验证最新 DSH runtime 兼容性
 
-- [x] **Step 1: 直接核对 npm registry tags 与 engine。** 2026-12-28 官方 registry `latest` / `next` 均为 `@deepseek-ai/dsh@0.4.0-rc.1`；Node engine 为 `^24.22.3 || >=26.13.1`。
-- [x] **Step 2: 收紧插件支持范围并同步文档。** package manifest 与中英文 README 对齐为原 `0.2.x` 范围、现场宿主验证的 `0.3.0-rc.3` 和最新 `0.4.0-rc.1`；不再把未经逐版本验证的 prerelease 全线写成已支持。
-- [x] **Step 3: 用最新官方 DSH CLI/Web profile 做隔离插件 E2E。** Node `24.22.3` 下通过官方插件管理器安装 packed tarball 并确认插件清单；未认证路由 401、token exchange 303，认证后的首页和 Blackbox route 均 200。另用隔离 `HOME` / `DSH_HOME` 与 Chromium 实际渲染页面，检查 1280×900 / 390×844 无横向溢出；同源 iframe 中模拟父页 `color-scheme` 明暗变化，页面和已显示 tooltip 均双向更新。遥测关闭、未调用模型；这项验证不代表 Electron 桌面渲染已完成。
+- [x] **Step 1: 直接核对 npm registry tags 与 engine。** 2026-12-29 官方 registry `latest` / `next` 均为 `@deepseek-ai/dsh@0.4.0-rc.2`；Node engine 为 `^24.22.3 || >=26.13.1`。
+- [x] **Step 2: 收紧插件支持范围并同步文档。** package manifest 与中英文 README 对齐为原 `0.2.x` 范围、现场宿主验证的 `0.3.0-rc.3` 和最新 `0.4.0-rc.2`；不再把未经逐版本验证的 prerelease 全线写成已支持。
+- [x] **Step 3: 用最新官方 DSH CLI/Web profile 做隔离插件 E2E。** Node `24.22.3` 下通过官方插件管理器安装 packed tarball；未认证路由 401、token exchange 303，认证后的首页和 Blackbox route 均 200。隔离 Web profile 在 Chromium 中实际渲染打包插件的 dashboard fixture，1280×720 下会话指标、工具瀑布、分析区、对比入口和时间轴可见；另用 DSH 自带空会话检查 390×844 与 390×480 窄屏结构及时间轴。该空会话没有工具调用数据；rc2 宿主主题变化与 Electron 桌面仍未验收。
 - [x] **Step 4: 修复受控 retry 验收的 DNS Resolver 网络保护。** 对 `node:dns` 与 `node:dns/promises` Resolver 原型上的查询方法一并安装阻断器；2026-12-28 重跑完整受控 runtime acceptance 通过：`requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`。临时目录与 baseline worktree 已清理。
 - [x] **Step 5: 修复已显示主题提示的同步并加回归。** DSH 改变主题时已显示的 tooltip 立即更新；主题与 tooltip 定向测试通过。当前 worktree 插件已加载到桌面 DSH，但 Electron 宿主主题切换仍未实测。
 - [x] **Step 6: 运行最终全门禁、复核 diff 并本地提交。** `npm test` 270/270、typecheck、build、`verify:pack`、`plugin:pack` 与受控 retry oracle 均通过：`requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`。文档 diff 已复核并随本地提交完成；独立插件仓库的发布产物不属于本仓库的 `plugin:pack` 验收。保持本地，不推送、不打 tag、不发布。
+- [x] **Step 7: 刷新最新 DSH rc2 候选证据并同步本地文档。** 2026-12-29 registry 核对发现 `latest` / `next` 从 rc1 前进到 `0.4.0-rc.2`；更新插件 peer range、回归断言、中英文说明，并在 Node `24.22.3` 下重新安装插件 tarball，验收认证路由、1280×720 fixture 与 390×844 / 390×480 空会话布局。修正预期值后全套 270 测试、typecheck、build、核心包 smoke、插件包构建和受控 retry oracle 均通过；本次文档与 manifest 更新单独本地提交，保持不推送、不发布。
 
 ### Task 10: 修复主回放 UI 信息区缺失与窄屏可用性
 
