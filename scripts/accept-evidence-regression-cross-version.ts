@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { compareReliabilitySnapshots, toReliabilitySnapshot } from '../src/reliability-snapshot.ts'
-import type { Event } from '../src/schema.ts'
+import { isOpaqueRawEvent, type Event } from '../src/schema.ts'
 import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
 import { defaultRoots, discoverAll } from '../src/sources.ts'
 
@@ -16,6 +16,7 @@ const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const CANDIDATE_SOURCE_PATHS = [
   'src/adapters/dsh.ts',
   'src/reliability.ts',
+  'src/schema.ts',
   'src/reliability-command.ts',
   'src/reliability-snapshot.ts',
   'src/session-source.ts',
@@ -74,6 +75,172 @@ function sourceState(sessions: Array<{ file: string }>) {
   }).sort((a, b) => a.file.localeCompare(b.file))
 }
 
+function rawSourceType(event: any): string | undefined {
+  if (event?.kind !== 'raw' || typeof event.data?.line !== 'string') return undefined
+  const line = event.data.line as string
+  try {
+    const parsed = JSON.parse(line)
+    return typeof parsed?.type === 'string' ? parsed.type : undefined
+  } catch {
+    // DSH persists the event type first; this also identifies a deliberately
+    // truncated raw prefix without trying to parse or retain its payload.
+    return line.match(/^\s*\{\s*"type"\s*:\s*"([^"\\]+)"\s*,/)?.[1]
+  }
+}
+
+function rawSourceSeq(event: any): number | undefined {
+  if (event?.kind !== 'raw' || typeof event.data?.line !== 'string') return undefined
+  const line = event.data.line as string
+  try {
+    const parsed = JSON.parse(line)
+    return Number.isSafeInteger(parsed?.seq) && parsed.seq >= 0 ? parsed.seq : undefined
+  } catch {
+    const match = line.match(/"seq"\s*:\s*(0|[1-9]\d*)/)
+    if (!match) return undefined
+    const seq = Number(match[1])
+    return Number.isSafeInteger(seq) ? seq : undefined
+  }
+}
+
+/** Acceptance-only full read: keep the product's fast tail default unchanged. */
+function scanFullReliability(
+  reliability: { analyzeReliabilitySession: (input: any) => any[] },
+  sessions: any[],
+  decode: (session: any, full: boolean, depth: number) => any,
+) {
+  const coverage = {
+    discovered: sessions.length,
+    scanned: 0,
+    skipped: 0,
+    partial: 0,
+    unscanned: 0,
+    full: 0,
+    tail: 0,
+    rawEvents: 0,
+    opaqueRawEvents: 0,
+    truncatedEvents: 0,
+    decoderIssues: 0,
+    warnings: [] as string[],
+  }
+  const aggregate = new Map<string, {
+    pattern: any
+    occurrenceCount: number
+    sessionCount: number
+    evidence: any[]
+  }>()
+  let projectedCompactionSummaryCalls = 0
+  let rawCompactionSummaryEvents = 0
+  let truncatedCompactionSummaryEvents = 0
+  let rawDeveloperMessageEvents = 0
+  let truncatedDeveloperMessageEvents = 0
+  let projectedDeveloperMessageEvents = 0
+  const schemaSequencesByFile = new Map<string, {
+    rawCompactionSummary: number[]
+    projectedCompactionSummary: number[]
+    rawDeveloperMessage: number[]
+    projectedDeveloperMessage: number[]
+    truncatedDeveloperMessage: number[]
+  }>()
+
+  for (const session of sessions) {
+    try {
+      const decoded = decode(session, true, 1)
+      const sequenceAudit = {
+        rawCompactionSummary: [] as number[],
+        projectedCompactionSummary: [] as number[],
+        rawDeveloperMessage: [] as number[],
+        projectedDeveloperMessage: [] as number[],
+        truncatedDeveloperMessage: [] as number[],
+      }
+      coverage.scanned++
+      coverage.full++
+      coverage.rawEvents += decoded.diagnostics.rawEvents
+      coverage.opaqueRawEvents += decoded.events.filter((event: any) => isOpaqueRawEvent(event, session.runtime)).length
+      coverage.truncatedEvents += decoded.diagnostics.truncatedEvents
+      coverage.decoderIssues += decoded.diagnostics.issues.length
+      projectedCompactionSummaryCalls += decoded.events.filter((event: any) =>
+        event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary',
+      ).length
+      projectedDeveloperMessageEvents += decoded.events.filter((event: any) =>
+        event.kind === 'raw' && event.data?.stream === 'dsh-schema-projected' && event.data?.line === 'developer/message',
+      ).length
+      for (const event of decoded.events) {
+        if (event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary') {
+          const seq = event.data?.source?.seq
+          if (Number.isSafeInteger(seq) && seq >= 0) sequenceAudit.projectedCompactionSummary.push(seq)
+          continue
+        }
+        if (event.kind !== 'raw') continue
+        const type = rawSourceType(event)
+        const seq = rawSourceSeq(event)
+        if (type === 'compaction/summary' && seq !== undefined) sequenceAudit.rawCompactionSummary.push(seq)
+        if (type === 'developer/message' && seq !== undefined) {
+          sequenceAudit.rawDeveloperMessage.push(seq)
+          if (event.data['truncated'] === true) sequenceAudit.truncatedDeveloperMessage.push(seq)
+        }
+        if (event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message') {
+          const projectedSeq = event.data?.source?.seq
+          if (Number.isSafeInteger(projectedSeq) && projectedSeq >= 0) sequenceAudit.projectedDeveloperMessage.push(projectedSeq)
+        }
+        if (type === 'compaction/summary') {
+          rawCompactionSummaryEvents++
+          if (event.data['truncated'] === true) truncatedCompactionSummaryEvents++
+        }
+        if (type === 'developer/message') {
+          rawDeveloperMessageEvents++
+          if (event.data['truncated'] === true) truncatedDeveloperMessageEvents++
+        }
+      }
+      schemaSequencesByFile.set(session.file, sequenceAudit)
+
+      const localPatterns = reliability.analyzeReliabilitySession({
+        runtime: session.runtime,
+        sessionId: session.sessionId,
+        file: session.file,
+        events: decoded.events,
+        partial: false,
+        diagnostics: decoded.diagnostics,
+      })
+      for (const local of localPatterns) {
+        let target = aggregate.get(local.fingerprint)
+        if (!target) {
+          target = { pattern: local, occurrenceCount: 0, sessionCount: 0, evidence: [] }
+          aggregate.set(local.fingerprint, target)
+        }
+        target.occurrenceCount += local.occurrenceCount
+        target.sessionCount += local.sessionCount
+        target.evidence.push(...local.evidence)
+      }
+    } catch {
+      coverage.skipped++
+    }
+  }
+
+  if (coverage.skipped > 0) coverage.warnings.push('some_sessions_unreadable')
+  if (coverage.opaqueRawEvents > 0) coverage.warnings.push('opaque_raw_events_present')
+  if (coverage.truncatedEvents > 0) coverage.warnings.push('truncated_events_present')
+  if (coverage.decoderIssues > 0) coverage.warnings.push('decoder_issues_present')
+
+  const patterns = [...aggregate.values()].map(({ pattern, occurrenceCount, sessionCount, evidence }) => ({
+    ...pattern,
+    occurrenceCount,
+    sessionCount,
+    repeated: sessionCount >= 2,
+    evidence: evidence.sort((a, b) => a.runtime.localeCompare(b.runtime) || a.sessionId.localeCompare(b.sessionId) || a.file.localeCompare(b.file) || a.seq - b.seq).slice(0, 12),
+  }))
+  patterns.sort((a, b) => Number(b.repeated) - Number(a.repeated) || b.sessionCount - a.sessionCount || b.occurrenceCount - a.occurrenceCount || a.fingerprint.localeCompare(b.fingerprint))
+  return {
+    report: { patterns, coverage },
+    projectedCompactionSummaryCalls,
+    rawCompactionSummaryEvents,
+    truncatedCompactionSummaryEvents,
+    rawDeveloperMessageEvents,
+    truncatedDeveloperMessageEvents,
+    projectedDeveloperMessageEvents,
+    schemaSequencesByFile,
+  }
+}
+
 const baselineCommit = execFileSync('git', ['rev-parse', BASELINE_REF], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
 const candidateCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
 const dirtyCandidateSource = execFileSync('git', ['status', '--porcelain', '--', ...CANDIDATE_SOURCE_PATHS], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
@@ -123,7 +290,7 @@ const cohort = []
 for (const session of discovered) {
   if (session.size > FULL_LOAD_LIMIT) continue
   const decoded = decodeSessionWithDiagnostics(session, false, 1)
-  const opaqueRawEvents = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] !== 'dsh-internal').length
+  const opaqueRawEvents = decoded.events.filter((event) => isOpaqueRawEvent(event, 'dsh')).length
   if (opaqueRawEvents === 0 && decoded.diagnostics.truncatedEvents === 0 && decoded.diagnostics.issues.length === 0) cohort.push(session)
   if (cohort.length === COHORT_SIZE) break
 }
@@ -167,16 +334,39 @@ assert.equal(candidateV2.coverage.full, COHORT_SIZE)
 
 let oldRawEvents = 0
 let oldOpaqueRawEvents = 0
+let oldCompactionSummaryEvents = 0
+let oldDeveloperMessageEvents = 0
+let oldTruncatedCompactionSummaryEvents = 0
+let oldTruncatedDeveloperMessageEvents = 0
+let candidateProjectedCompactionEvents = 0
+let candidateProjectedDeveloperMessages = 0
 for (const session of baselineDiscovered) {
   const decoded = baselineDecoder.decodeSessionWithDiagnostics(session, false, 1)
   oldRawEvents += decoded.diagnostics.rawEvents
   oldOpaqueRawEvents += decoded.events.filter((event: { kind: string; data: Record<string, unknown> }) => event.kind === 'raw' && event.data['stream'] !== 'dsh-internal').length
-  assert.equal(decoded.diagnostics.truncatedEvents, 0)
+  oldCompactionSummaryEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'compaction/summary').length
+  oldDeveloperMessageEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'developer/message').length
+  oldTruncatedCompactionSummaryEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'compaction/summary' && event.data['truncated'] === true).length
+  oldTruncatedDeveloperMessageEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'developer/message' && event.data['truncated'] === true).length
   assert.equal(decoded.diagnostics.issues.length, 0)
+
+  const current = decodeSessionWithDiagnostics(session, false, 1)
+  candidateProjectedCompactionEvents += current.events.filter((event: any) =>
+    event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary',
+  ).length
+  candidateProjectedDeveloperMessages += current.events.filter((event: any) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message',
+  ).length
+  assert.equal(current.diagnostics.truncatedEvents, 0)
+  assert.equal(current.diagnostics.issues.length, 0)
 }
+assert.equal(oldCompactionSummaryEvents, candidateProjectedCompactionEvents)
+assert.equal(oldDeveloperMessageEvents, candidateProjectedDeveloperMessages)
 assert.equal(oldRawEvents, baselineV1.coverage.rawEvents)
-assert.equal(oldOpaqueRawEvents, 0)
-assert.equal(candidateV2.coverage.rawEvents, oldRawEvents)
+assert.equal(oldRawEvents - oldCompactionSummaryEvents, candidateV2.coverage.rawEvents)
+assert.equal(oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents, 0)
+assert.equal(oldTruncatedCompactionSummaryEvents + oldTruncatedDeveloperMessageEvents, baselineV1.coverage.truncatedEvents)
+assert.equal(baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents, candidateV2.coverage.truncatedEvents)
 assert.equal(candidateV2.coverage.opaqueRawEvents, 0)
 
 // Schema v1 is deliberately rejected by the product comparator. For this acceptance-only
@@ -188,11 +378,14 @@ const baselineV2 = {
   patterns: baselineV1.patterns,
   coverage: {
     ...baselineV1.coverage,
-    opaqueRawEvents: oldOpaqueRawEvents,
+    rawEvents: oldRawEvents - oldCompactionSummaryEvents,
+    opaqueRawEvents: oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents,
+    truncatedEvents: baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents,
     warnings: baselineV1.coverage.warnings.flatMap((warning: string) => {
-      if (warning !== 'raw_events_present') return [warning]
-      return oldOpaqueRawEvents === 0 ? [] : ['opaque_raw_events_present']
-    }),
+      if (warning === 'raw_events_present') return oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents === 0 ? [] : ['opaque_raw_events_present']
+      if (warning === 'truncated_events_present') return baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents === 0 ? [] : ['truncated_events_present']
+      return [warning]
+    }).sort(),
   },
 }
 const comparison = compareReliabilitySnapshots(baselineV2, candidateV2, { sameSessionSet: true })
@@ -234,6 +427,84 @@ const fullDiagnosticComparison = compareReliabilitySnapshots(baselineFullV2, can
 assert.equal(fullDiagnosticComparison.comparable, false)
 assert.ok(fullDiagnosticComparison.warnings.includes('coverage_incomplete'))
 assert.ok(fullDiagnosticComparison.patterns.length > 0)
+
+// Re-run the full cohort with an explicit full read. The default reliability scan intentionally
+// reads only the tail of large sessions for interactive latency, so its tail warning is not a
+// release-acceptance proof of the unread head. This acceptance-only path does not change that default.
+const baselineDeepScan = scanFullReliability(baselineReliability, baselineAllSessions, baselineDecoder.decodeSessionWithDiagnostics)
+const candidateDeepScan = scanFullReliability(candidateReliability, candidateAllSessions, decodeSessionWithDiagnostics)
+const baselineDeepV1 = baselineSnapshots.toReliabilitySnapshot(baselineDeepScan.report)
+const candidateDeepV2 = toReliabilitySnapshot(candidateDeepScan.report)
+const projectedCompactionCalls = candidateDeepScan.projectedCompactionSummaryCalls
+const projectedDeveloperMessages = candidateDeepScan.projectedDeveloperMessageEvents
+let matchedProjectedDeveloperTruncations = 0
+let baselineCompactionSeqCount = 0
+let baselineDeveloperSeqCount = 0
+let candidateCompactionProjectionSeqCount = 0
+let candidateDeveloperProjectionSeqCount = 0
+let candidateDeveloperRawSeqCount = 0
+for (const session of baselineAllSessions) {
+  const baselineSequences = baselineDeepScan.schemaSequencesByFile.get(session.file)
+  const candidateSequences = candidateDeepScan.schemaSequencesByFile.get(session.file)
+  assert.ok(baselineSequences && candidateSequences, '每个 full-read 会话都必须有 schema sequence audit')
+  const sorted = (values: number[]) => [...values].sort((a, b) => a - b)
+  assert.equal(new Set(baselineSequences.rawCompactionSummary).size, baselineSequences.rawCompactionSummary.length)
+  assert.equal(new Set(candidateSequences.projectedCompactionSummary).size, candidateSequences.projectedCompactionSummary.length)
+  assert.deepEqual(
+    sorted(candidateSequences.projectedCompactionSummary),
+    sorted(baselineSequences.rawCompactionSummary),
+    'compaction projection 必须与同一会话中的 baseline raw seq 一一对应',
+  )
+  const candidateDeveloperSeqs = [...candidateSequences.rawDeveloperMessage, ...candidateSequences.projectedDeveloperMessage]
+  assert.equal(new Set(baselineSequences.rawDeveloperMessage).size, baselineSequences.rawDeveloperMessage.length)
+  assert.equal(new Set(candidateDeveloperSeqs).size, candidateDeveloperSeqs.length)
+  assert.deepEqual(
+    sorted(candidateDeveloperSeqs),
+    sorted(baselineSequences.rawDeveloperMessage),
+    'developer/message projection 必须保留同一会话的每个原生 seq 一次',
+  )
+  const projectedDeveloperSeqs = new Set(candidateSequences.projectedDeveloperMessage)
+  matchedProjectedDeveloperTruncations += baselineSequences.truncatedDeveloperMessage.filter((seq) => projectedDeveloperSeqs.has(seq)).length
+  baselineCompactionSeqCount += baselineSequences.rawCompactionSummary.length
+  baselineDeveloperSeqCount += baselineSequences.rawDeveloperMessage.length
+  candidateCompactionProjectionSeqCount += candidateSequences.projectedCompactionSummary.length
+  candidateDeveloperProjectionSeqCount += candidateSequences.projectedDeveloperMessage.length
+  candidateDeveloperRawSeqCount += candidateSequences.rawDeveloperMessage.length
+}
+assert.ok(projectedCompactionCalls > 0)
+assert.equal(baselineCompactionSeqCount, baselineDeepScan.rawCompactionSummaryEvents)
+assert.equal(candidateCompactionProjectionSeqCount, projectedCompactionCalls)
+assert.equal(candidateDeveloperProjectionSeqCount, projectedDeveloperMessages)
+assert.equal(baselineDeveloperSeqCount, baselineDeepScan.rawDeveloperMessageEvents)
+assert.equal(candidateDeveloperRawSeqCount + candidateDeveloperProjectionSeqCount, baselineDeveloperSeqCount)
+assert.ok(baselineDeepScan.report.coverage.rawEvents >= projectedCompactionCalls)
+assert.ok(baselineDeepScan.report.coverage.opaqueRawEvents >= projectedCompactionCalls + projectedDeveloperMessages)
+assert.ok(baselineDeepScan.report.coverage.truncatedEvents >= baselineDeepScan.truncatedCompactionSummaryEvents + baselineDeepScan.truncatedDeveloperMessageEvents)
+assert.equal(matchedProjectedDeveloperTruncations, baselineDeepScan.truncatedDeveloperMessageEvents)
+const normalizedBaselineDeepCoverage = {
+  ...baselineDeepV1.coverage,
+  rawEvents: baselineDeepV1.coverage.rawEvents - projectedCompactionCalls,
+  opaqueRawEvents: baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages,
+  truncatedEvents: baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations,
+  // Translate only raw/truncated warning categories whose counts changed under the
+  // verified projections. Preserve every other baseline warning from the scan.
+  warnings: [
+    ...baselineDeepScan.report.coverage.warnings.filter((warning: string) => warning !== 'opaque_raw_events_present' && warning !== 'truncated_events_present'),
+    ...(baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages > 0 ? ['opaque_raw_events_present'] : []),
+    ...(baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations > 0 ? ['truncated_events_present'] : []),
+  ].sort(),
+}
+const baselineDeepV2 = { schemaVersion: 2, patterns: baselineDeepV1.patterns, coverage: normalizedBaselineDeepCoverage }
+assert.equal(baselineDeepV2.coverage.full, baselineAllSessions.length)
+assert.equal(baselineDeepV2.coverage.tail, 0)
+assert.equal(candidateDeepV2.coverage.full, candidateAllSessions.length)
+assert.equal(candidateDeepV2.coverage.tail, 0)
+assert.deepEqual(baselineDeepV2.coverage, candidateDeepV2.coverage)
+const fullReadComparison = compareReliabilitySnapshots(baselineDeepV2, candidateDeepV2, { sameSessionSet: true })
+assert.equal(fullReadComparison.comparable, false)
+assert.ok(fullReadComparison.warnings.includes('coverage_incomplete'))
+assert.ok(!fullReadComparison.warnings.includes('coverage_mismatch'))
+assert.ok(fullReadComparison.patterns.length > 0)
 assert.deepEqual(sourceState(baselineDiscovered), cohortState, 'cohort files changed during the two-version scan')
 assert.deepEqual(sourceState(baselineAllSessions), fullState, 'full cohort files changed during the two-version scan')
 assert.deepEqual(sourceState(candidateAllSessions), fullState, 'full cohort files changed during the two-version scan')
@@ -250,7 +521,7 @@ process.stdout.write(JSON.stringify({
   },
   schema: {
     directV1ToV2: { comparable: directComparison.comparable, warnings: directComparison.warnings },
-    acceptanceProjection: 'old v1 raw events were re-decoded by the e001da8 adapter; dsh-internal markers were audited before adding opaqueRawEvents',
+    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction and developer/message projections are normalized',
   },
   syntheticBoundaryRegression: {
     scenario: 'scheduled + started + allowlisted dsh-internal raw + EOF before agent activity',
@@ -294,5 +565,23 @@ process.stdout.write(JSON.stringify({
       afterOccurrences: occurrencesOfKind(candidateFullV2.patterns, 'retry_started_no_activity'),
     },
     interpretation: 'pattern deltas are diagnostic only because the full real-log cohort has incomplete coverage',
+  },
+  fullReadAcceptanceOnly: {
+    sessions: baselineDeepV2.coverage.discovered,
+    baselineCoverageAfterKnownProjection: baselineDeepV2.coverage,
+    candidateCoverage: candidateDeepV2.coverage,
+    validatedCompactionSummaryCallsProjected: projectedCompactionCalls,
+    validatedDeveloperMessageMetadataProjected: projectedDeveloperMessages,
+    matchedBaselineDeveloperMessageRaw: baselineDeepScan.rawDeveloperMessageEvents,
+    removedBaselineDeveloperMessageTruncations: matchedProjectedDeveloperTruncations,
+    comparable: fullReadComparison.comparable,
+    warnings: fullReadComparison.warnings,
+    summary: fullReadComparison.summary,
+    patternsByKind: summarizeByKind(baselineDeepV2.patterns, fullReadComparison),
+    retryStartedNoActivity: {
+      beforeOccurrences: occurrencesOfKind(baselineDeepV2.patterns, 'retry_started_no_activity'),
+      afterOccurrences: occurrencesOfKind(candidateDeepV2.patterns, 'retry_started_no_activity'),
+    },
+    interpretation: 'tail=0 after full decode; comparator remains strictly blocked by residual opaque raw events',
   },
 }, null, 2) + '\n')

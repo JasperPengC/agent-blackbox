@@ -143,15 +143,25 @@ test('coverage reports raw and unscanned sessions instead of treating them as em
   claudeSession('valid-two', { tool: 'bash', error: true }, base)
   dshSession('raw', [{ type: 'unrecognized/source-kind', seq: 1, time: 1_000_100, data: { token: 'SECRET_MARKER'.repeat(500) } }], base)
   dshSession('internal', [{ type: 'permission/preset', seq: 1, time: 1_000_100, data: { mode: 'SECRET_MARKER' } }], base)
+  dshSession('surface', [{
+    type: 'developer/message', seq: 1, time: 1_000_100, surfaceOp: 'append',
+    data: {
+      turn: 1, step: 1, headerSeq: 0,
+      message: {
+        id: 'private-message-id', role: 'developer', source: { kind: 'tool-registry' },
+        content: [{ type: 'tool-addition', toolName: 'bash' }],
+      },
+    },
+  }], base)
   const result = scanReliability({ roots: roots(base), limit: 1 })
-  assert.equal(result.coverage.discovered, 5)
+  assert.equal(result.coverage.discovered, 6)
   assert.equal(result.coverage.scanned, 1)
-  assert.equal(result.coverage.unscanned, 4)
+  assert.equal(result.coverage.unscanned, 5)
   assert.equal(result.coverage.partial, 0)
   const full = scanReliability({ roots: roots(base), limit: 10 })
-  assert.equal(full.coverage.scanned, 4)
+  assert.equal(full.coverage.scanned, 5)
   assert.equal(full.coverage.skipped, 1)
-  assert.equal(full.coverage.rawEvents, 2, 'raw coverage 保留所有 raw 事件总数')
+  assert.equal(full.coverage.rawEvents, 3, 'raw coverage 保留所有 raw 事件总数')
   assert.equal(full.coverage.opaqueRawEvents, 1, '已知内部遥测不计入 opaque coverage')
   assert.equal(full.coverage.truncatedEvents, 1)
   assert.ok(full.coverage.warnings.includes('opaque_raw_events_present'))
@@ -267,8 +277,9 @@ test('未知raw、truncated或decoder issue可能隐藏activity时不生成provi
       event(2, 'raw', { stream: 'dsh-internal', line: 'permission/preset' }),
       event(3, 'raw', { stream: 'dsh-internal', line: 'web/deepseek-search-llm-request' }),
       event(4, 'raw', { stream: 'dsh-internal', line: 'session/title-llm-request' }),
+      event(5, 'raw', { stream: 'dsh-schema-projected', line: 'developer/message' }),
     ],
-    diagnostics: { rawEvents: 3, truncatedEvents: 0, issues: [] },
+    diagnostics: { rawEvents: 4, truncatedEvents: 0, issues: [] },
   })
   assert.deepEqual(knownInternal.map((pattern) => pattern.kind), ['retry_started_no_activity'])
 })

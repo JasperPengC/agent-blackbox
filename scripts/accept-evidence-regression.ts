@@ -9,6 +9,7 @@ import { createCaseBundle, parseCaseBundle, verifyCaseBundle } from '../src/case
 import { readAllFrames } from '../src/live.ts'
 import { analyzeReliabilitySession, scanReliability } from '../src/reliability.ts'
 import { compareReliabilitySnapshots, toReliabilitySnapshot } from '../src/reliability-snapshot.ts'
+import { isOpaqueRawEvent } from '../src/schema.ts'
 import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
 import { defaultRoots, discoverAll } from '../src/sources.ts'
 import { writePrivateFileExclusive } from '../src/safe-output.ts'
@@ -144,7 +145,7 @@ for (const session of sessions) {
   const rows = readAllFrames(session.file).flatMap((line): JsonObject[] => { try { return [object(JSON.parse(line))] } catch { return [] } })
   const expected = rows.filter((row) => row['type'] === 'tool/result' && object(object(row['data'])['message'])['isError'] === true).length
   const decoded = decodeSessionWithDiagnostics(session, false, 1)
-  const opaqueRawEvents = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] !== 'dsh-internal').length
+  const opaqueRawEvents = decoded.events.filter((event) => isOpaqueRawEvent(event, 'dsh')).length
   if (completeCohort.length < 15 && opaqueRawEvents === 0 && decoded.diagnostics.truncatedEvents === 0 && decoded.diagnostics.issues.length === 0) {
     completeCohort.push(session)
   }
@@ -166,7 +167,7 @@ for (const session of sessions) {
   const noActivityComparable = (sourceSeq: number): boolean => {
     if (decoded.diagnostics.truncatedEvents > 0 || decoded.diagnostics.issues.length > 0) return false
     const startEvent = startEvents.get(sourceSeq)
-    return Boolean(startEvent && !decoded.events.some((event) => event.kind === 'raw' && event.seq > startEvent.seq && event.data['stream'] !== 'dsh-internal'))
+    return Boolean(startEvent && !decoded.events.some((event) => event.seq > startEvent.seq && isOpaqueRawEvent(event, session.runtime)))
   }
   const retryExpected = retryOracle(rows, noActivityComparable)
   metrics.retryNoActivityOracleCheckedCandidates += retryExpected.noActivityChecked.length

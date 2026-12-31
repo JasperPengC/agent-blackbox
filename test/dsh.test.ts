@@ -95,6 +95,24 @@ function compactionSummaryData(overrides: Record<string, unknown> = {}): Record<
   }
 }
 
+function developerMessageData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    turn: 3,
+    step: 2,
+    headerSeq: 8,
+    message: {
+      id: 'private-message-id',
+      role: 'developer',
+      source: { kind: 'tool-registry' },
+      content: [
+        { type: 'tool-addition', toolName: 'bash' },
+        { type: 'tool-removal', toolName: 'browser' },
+      ],
+    },
+    ...overrides,
+  }
+}
+
 test('decodeFrames: 多帧拼接能一次解完', () => {
   const f1 = zstdCompressSync(Buffer.from('{"a":1}\n{"a":2}\n'))
   const f2 = zstdCompressSync(Buffer.from('{"a":3}\n'))
@@ -184,7 +202,7 @@ test('dsh: compaction/summary 按已知 schema 字段投影模型调用事实，
   })
   assert.equal(valid.some((draft) => draft.kind === 'raw'), false, '长 summary 文本不应被复制进 reliability projection')
 
-  const invalidCases = [
+  const invalidCases: Record<string, unknown>[] = [
     compactionSummaryData({ llmStreamCall: false }),
     compactionSummaryData({ shadowedRange: { start: 12, end: 1 } }),
     compactionSummaryData({ summary: [{ type: 'unrecognized-block', text: 'x' }] }),
@@ -206,6 +224,135 @@ test('dsh: compaction/summary 按已知 schema 字段投影模型调用事实，
   ])
   assert.equal(unknownEnvelope.some((draft) => draft.kind === 'llm.activity'), false)
   assert.equal(unknownEnvelope.find((draft) => draft.kind === 'raw')?.data?.['truncated'], true)
+})
+
+test('dsh: developer/message 只投影已观察的 surface 元数据，不泄漏正文或关联 ID', () => {
+  const t0 = 1_700_000_000_000
+  const drafts = runAdapter([
+    line({ type: 'session', version: 4, id: 's', createdAt: t0 }),
+    line({ type: 'developer/message', seq: 12, time: t0 + 10, surfaceOp: 'append', data: developerMessageData() }),
+  ])
+  const marker = drafts.find((draft) => draft.data?.['line'] === 'developer/message')
+  assert.deepEqual(marker, {
+    kind: 'raw',
+    sourceSeq: 12,
+    t: 10,
+    data: {
+      stream: 'dsh-schema-projected',
+      line: 'developer/message',
+      source: { runtime: 'dsh', type: 'developer/message', seq: 12, turn: 3, step: 2 },
+      surfaceOp: 'append',
+      headerSeq: 8,
+    },
+  })
+  assert.doesNotMatch(JSON.stringify(marker), /private-message-id|tool-addition|tool-removal|browser|bash/)
+  assert.equal(marker?.data?.['truncated'], undefined)
+
+  const removalOnly = runAdapter([
+    line({ type: 'session', version: 4, id: 's', createdAt: t0 }),
+    line({
+      type: 'developer/message',
+      seq: 12,
+      time: t0 + 10,
+      surfaceOp: 'append',
+      data: developerMessageData({
+        headerSeq: undefined,
+        message: {
+          id: 'private-message-id',
+          role: 'developer',
+          source: { kind: 'tool-registry' },
+          content: [{ type: 'tool-removal', toolName: 'browser' }],
+        },
+      }),
+    }),
+  ])
+  assert.equal(removalOnly.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), true)
+})
+
+test('dsh: developer/message 未知 source、block 或额外字段继续保留为 raw', () => {
+  const t0 = 1_700_000_000_000
+  const valid = developerMessageData()
+  const message = valid['message'] as Record<string, unknown>
+  const invalidCases: Array<Record<string, unknown>> = [
+    { ...valid, message: { ...message, source: { kind: 'future-source' } } },
+    { ...valid, message: { ...message, content: [{ type: 'tool-call', id: 'c', name: 'bash', arguments: '{}' }] } },
+    { ...valid, message: { ...message, futureField: true } },
+    { ...valid, headerSeq: '8' },
+    { ...valid, headerSeq: 12 },
+    { ...valid, headerSeq: undefined },
+    { ...valid, message: { ...message, content: [{ type: 'tool-addition', toolName: '' }] } },
+    {
+      ...valid,
+      headerSeq: 8,
+      message: { ...message, content: [{ type: 'tool-removal', toolName: 'browser' }] },
+    },
+    { ...valid, futurePayloadField: true },
+  ]
+  for (const data of invalidCases) {
+    const event = {
+      type: 'developer/message',
+      seq: 12,
+      time: t0 + 10,
+      surfaceOp: 'append',
+      data,
+    }
+    const drafts = runAdapter([
+      line({ type: 'session', version: 4, id: 's', createdAt: t0 }),
+      line(event),
+    ])
+    assert.equal(drafts.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), false)
+    const raw = drafts.find((draft) => draft.kind === 'raw')
+    assert.equal(raw?.data?.['line'], line(event), '每个负例都必须仅因自己的 schema 变异而保留 raw')
+    assert.equal(raw?.data?.['truncated'], undefined)
+  }
+
+  for (const envelope of [
+    { futureEnvelopeField: true },
+    { surfaceOp: { op: 'replace', startSeq: 2, endSeq: 4 } },
+    { sourceEventSeqs: [] },
+    { sourceEventSeqs: [12] },
+    { sourceEventSeqs: [13] },
+    { sourceEventSeqs: [8, 8] },
+  ]) {
+    const drafts = runAdapter([
+      line({ type: 'session', version: 4, id: 's', createdAt: t0 }),
+      line({
+        type: 'developer/message',
+        seq: 12,
+        time: t0 + 10,
+        surfaceOp: 'append',
+        ...envelope,
+        data: valid,
+      }),
+    ])
+    assert.equal(drafts.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), false)
+    const raw = drafts.find((draft) => draft.kind === 'raw')
+    assert.ok(typeof raw?.data?.['line'] === 'string')
+    assert.equal(raw?.data?.['truncated'], undefined)
+  }
+})
+
+test('dsh: developer/message 超长未知结构截断展示但保留 raw coverage', () => {
+  const t0 = 1_700_000_000_000
+  const event = {
+    type: 'developer/message',
+    seq: 12,
+    time: t0 + 10,
+    surfaceOp: 'append',
+    data: {
+      ...developerMessageData(),
+      futurePayloadField: 'sensitive '.repeat(600),
+    },
+  }
+  const drafts = runAdapter([
+    line({ type: 'session', version: 4, id: 's', createdAt: t0 }),
+    line(event),
+  ])
+  assert.equal(drafts.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), false)
+  const raw = drafts.find((draft) => draft.kind === 'raw')
+  assert.equal(raw?.data?.['truncated'], true)
+  assert.ok(Number(raw?.data?.['originalLength']) > 4000)
+  assert.equal((raw?.data?.['line'] as string).length, 4000)
 })
 
 test('dsh: model / provider 从 request/header 补发，不改变会话状态', () => {

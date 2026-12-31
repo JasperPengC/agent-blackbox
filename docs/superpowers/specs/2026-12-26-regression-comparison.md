@@ -2,9 +2,13 @@
 
 日期：2026-12-26。它是“本地证据到回归闭环”的第三块，使用稳定 fingerprint snapshot 比较同一批本机日志在不同 Blackbox 版本/实现下的可观察差异，并继续支持脱敏 case verify。快照刻意不包含 session refs，因此程序无法验证两份快照的日志集合相同；CLI/UI 必须要求使用者明确确认同一会话集合。
 
+本轮发行验收范围是核心 npm 包与独立 DSH 插件的本地候选。独立 macOS 客户端的分发、签名、公证和自动更新不属于本 spec 的门禁。
+
 ## Snapshot
 
-可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
+可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 和严格校验器生成的 `dsh-schema-projected` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
+
+DSH projection 只接受 `@deepseek-ai/dsh@0.4.0-rc.2` 已核对的精确子集：`compaction/summary` 需满足固定 envelope/data/block 形状并声明 `llmStreamCall: true`，投影不保留摘要、输出或调用正文；`developer/message` 仅接收 `tool-registry` source、非空精确 `tool-addition` / `tool-removal` blocks、`surfaceOp: "append"`、没有 `sourceEventSeqs`，且 `headerSeq` 只在存在 tool addition 时出现并早于当前 seq。`replace` 需要完整 ordered surface 上下文，带 source refs 的记录需要证明引用完整性；适配器当前不具备这些上下文，所以仍保留为 opaque raw。其它 source、block、额外字段和错形状也保持 raw。该 allowlist 不是 DSH parser 的替代品。
 
 ## 比较
 
@@ -36,6 +40,7 @@ CLI：
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
 - 修复前后真实 DSH 回归若没有目标模式正例，acceptance 必须把真实 oracle 的检查数、预期正例数、产品正例数和差异数分开报告；零正例不得表述为真实修复收益。目标规则仍需在同一固定正例 fixture 上证明 baseline 失败、candidate 与独立 oracle 一致，并继续用反例确认后续 activity 撤销观察。
 - 真实 cohort 产生正例需要新的 DSH provider retry 或人为终止正在运行的会话时，不作为只读验收步骤；记录为真实覆盖边界。全量日志中的 opaque raw/truncation/tail 仍必须按 coverage 门禁阻断，不能由 fixture 结果覆盖。
+- 全量跨版本验收可另用 acceptance-only full read 检查默认 tail 窗口以外的日志；这不能改变交互式产品的默认读取策略，也不能豁免剩余 opaque raw、truncation 或 decoder issue。
 - DSH 插件兼容声明按 runtime 版本限定，并在每轮验收开始时重查官方 npm `latest` / `next` 与 Node engine。对最新精确 runtime 版本，应在隔离 profile 下安装打包插件并验收 CLI、认证和路由，再记录浏览器实际渲染的 viewport；旧 runtime 的窄屏/主题结果不能冒充新 runtime 的覆盖。Web-profile 路由和渲染验收不等于 DSH 桌面宿主验收，桌面宿主中的真实 retry 卡片、主题切换与窗口尺寸必须单独记录。
 - retry-positive UI 验收必须由 DSH runtime 在只监听 loopback 的 stub provider 上写出会话，再放入独立的 `HOME` / `DSH_HOME` / 桌面宿主 `user-data-dir` 供 UI 加载；不得向当前用户 profile 添加测试会话或切换到真实会话来冒充正例。CLI oracle 命中 1 不等于 UI 卡片已显示；需在页面实际确认卡片与非空瀑布。
 - 若官方 npm `latest` / `next` 与本机最新 DSH 桌面应用包使用不同 DSH runtime 版本，要分别记录两者并各验其可覆盖的宿主功能；任何一方都不能替代另一方的桌面/网页证据。
@@ -51,4 +56,4 @@ CLI：
 
 ## 非目标
 
-不做因果归因、统计显著性、自动生成修复建议、在线评估服务、CI 云端连接、版本遥测或自动应用修改。
+不做因果归因、统计显著性、自动生成修复建议、在线评估服务、CI 云端连接、版本遥测或自动应用修改；不验收独立 macOS 客户端分发、代码签名、公证或自动更新。
