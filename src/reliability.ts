@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import type { Diagnostics } from './diagnostics.ts'
 import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from './session-source.ts'
-import type { Event } from './schema.ts'
+import { isOpaqueRawEvent, type Event } from './schema.ts'
 import { createRetryIndex, feedRetryEvent, queryRetries } from './retry-diagnostics.ts'
 import { defaultRoots, discoverAll, type Roots, type RuntimeId, type SourceSession } from './sources.ts'
 import { normalizedTool, normalizedProvider, normalizedFailureCode, normalizedFailureStatus } from '../web/reliability-labels.js'
@@ -218,7 +218,7 @@ export function analyzeReliabilitySession(input: ReliabilitySessionInput): Relia
       }
       if (record.status !== 'started' || input.partial || !record.scheduled || !record.started) continue
       // Unknown/truncated rows after the start could hide an activity observation.
-      if (input.events.some((event) => event.kind === 'raw' && event.seq > record.started!.seq && !(input.runtime === 'dsh' && event.data['stream'] === 'dsh-internal'))) continue
+      if (input.events.some((event) => event.seq > record.started!.seq && isOpaqueRawEvent(event, input.runtime))) continue
       if ((input.diagnostics?.truncatedEvents ?? 0) > 0) continue
       if ((input.diagnostics?.issues.length ?? 0) > 0) continue
       const dimensions = retryDimensions(record)
@@ -300,7 +300,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
         coverage.full++
       }
       coverage.rawEvents += decoded.diagnostics.rawEvents
-      coverage.opaqueRawEvents += decoded.events.filter((event) => event.kind === 'raw' && !(session.runtime === 'dsh' && event.data['stream'] === 'dsh-internal')).length
+      coverage.opaqueRawEvents += decoded.events.filter((event) => isOpaqueRawEvent(event, session.runtime)).length
       coverage.truncatedEvents += decoded.diagnostics.truncatedEvents
       coverage.decoderIssues += decoded.diagnostics.issues.length
       const input: ReliabilitySessionInput = {

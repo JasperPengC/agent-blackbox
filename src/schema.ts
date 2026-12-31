@@ -81,6 +81,12 @@ export type Event = {
   data: EventData
 }
 
+/** Raw events with a schema-projected DSH marker are known metadata, not opaque payloads. */
+export function isOpaqueRawEvent(event: Pick<Event, 'kind' | 'data'>, runtime: string): boolean {
+  if (event.kind !== 'raw') return false
+  return !(runtime === 'dsh' && (event.data['stream'] === 'dsh-internal' || event.data['stream'] === 'dsh-schema-projected'))
+}
+
 /** 适配器产出的"半成品事件"：录制层会补 seq / t / run / session / agent。 */
 export type Draft = {
   kind: Kind

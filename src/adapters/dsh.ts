@@ -201,6 +201,68 @@ function isCompactionSummaryModelCall(event: Json, data: Json, time: number): bo
   return true
 }
 
+const DEVELOPER_MESSAGE_ENVELOPE_FIELDS = new Set(['type', 'seq', 'time', 'surfaceOp', 'sourceEventSeqs', 'ignorable', 'data'])
+const DEVELOPER_MESSAGE_DATA_FIELDS = new Set(['turn', 'step', 'headerSeq', 'message'])
+const DEVELOPER_MESSAGE_FIELDS = new Set(['id', 'role', 'source', 'content'])
+
+function hasOnlyKeys(value: Json, allowed: Set<string>): boolean {
+  return Object.keys(value).every((key) => allowed.has(key))
+}
+
+function isDeveloperMessageSurfaceOp(value: unknown): boolean {
+  // replace validity depends on the complete ordered surface, which this
+  // line-oriented adapter does not reconstruct. Keep it opaque instead.
+  return value === 'append'
+}
+
+/**
+ * Strict projection for the observed developer/message surface schema subset.
+ * Only tool-registry source with tool-addition/removal blocks is supported; body,
+ * message IDs and source payload are discarded. Every other shape stays raw.
+ */
+function isDeveloperMessageSurfaceEvent(event: Json, data: Json, time: number): boolean {
+  const eventSeq = sourceInteger(event['seq'])
+  if (event['type'] !== 'developer/message' || eventSeq === undefined) return false
+  if (!hasOnlyKeys(event, DEVELOPER_MESSAGE_ENVELOPE_FIELDS) || event['data'] !== data) return false
+  if (typeof event['time'] !== 'number' || !Number.isFinite(time) || time < 0) return false
+  if (event['ignorable'] !== undefined && event['ignorable'] !== true) return false
+  if (!isDeveloperMessageSurfaceOp(event['surfaceOp'])) return false
+  // The native contract requires a complete set of known earlier source seqs.
+  // We do not have enough context to prove completeness, so keep cited events raw.
+  if (event['sourceEventSeqs'] !== undefined) return false
+
+  if (!hasOnlyKeys(data, DEVELOPER_MESSAGE_DATA_FIELDS) ||
+    sourceInteger(data['turn']) === undefined || sourceInteger(data['step']) === undefined || data['message'] === undefined) return false
+  const headerSeq = data['headerSeq']
+  if (headerSeq !== undefined && (sourceInteger(headerSeq) === undefined || (headerSeq as number) >= eventSeq)) return false
+
+  const messageValue = data['message']
+  if (typeof messageValue !== 'object' || messageValue === null || Array.isArray(messageValue)) return false
+  const message = obj(messageValue)
+  if (!hasOnlyKeys(message, DEVELOPER_MESSAGE_FIELDS) ||
+    typeof message['id'] !== 'string' || message['role'] !== 'developer' || !Array.isArray(message['content'])) return false
+
+  const sourceValue = message['source']
+  if (typeof sourceValue !== 'object' || sourceValue === null || Array.isArray(sourceValue)) return false
+  const source = obj(sourceValue)
+  if (Object.keys(source).length !== 1 || source['kind'] !== 'tool-registry') return false
+
+  let hasToolAddition = false
+  for (const blockValue of message['content']) {
+    if (typeof blockValue !== 'object' || blockValue === null || Array.isArray(blockValue)) return false
+    const block = obj(blockValue)
+    if (block['type'] === 'tool-addition') {
+      if (Object.keys(block).length !== 2 || !hasOnlyKeys(block, new Set(['type', 'toolName'])) || typeof block['toolName'] !== 'string' || block['toolName'].length === 0) return false
+      hasToolAddition = true
+    } else if (block['type'] === 'tool-removal') {
+      if (Object.keys(block).length !== 2 || !hasOnlyKeys(block, new Set(['type', 'toolName'])) || typeof block['toolName'] !== 'string' || block['toolName'].length === 0) return false
+    } else {
+      return false
+    }
+  }
+  return hasToolAddition === (headerSeq !== undefined)
+}
+
 export const dshAdapter: Adapter = {
   id: 'dsh',
   label: 'DeepSeek Harness (session.v4.jsonl)',
@@ -473,6 +535,28 @@ export const dshAdapter: Adapter = {
             kind: 'llm.activity',
             sourceSeq: sourceInteger(o['seq'])!,
             data: { activity: 'message', source: dshSource(type, o['seq'], data) },
+          }, time)
+          break
+        }
+        case 'developer/message': {
+          if (!isDeveloperMessageSurfaceEvent(o, data, time)) {
+            emitRaw(emit, JSON.stringify(o))
+            break
+          }
+          const sourceEventSeqs = o['sourceEventSeqs']
+          const surfaceOp = o['surfaceOp']
+          const headerSeq = data['headerSeq']
+          emitAt({
+            kind: 'raw',
+            sourceSeq: sourceInteger(o['seq']),
+            data: {
+              stream: 'dsh-schema-projected',
+              line: type,
+              source: dshSource(type, o['seq'], data),
+              surfaceOp,
+              ...(sourceEventSeqs === undefined ? {} : { sourceEventSeqs }),
+              ...(headerSeq === undefined ? {} : { headerSeq }),
+            },
           }, time)
           break
         }
