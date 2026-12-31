@@ -22,6 +22,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { decodeSessionWithDiagnostics, openSessionSource, type EventSource, TAIL_BYTES } from './session-source.ts'
 import { createCaseBundle } from './case-bundle.ts'
@@ -925,7 +926,12 @@ export async function startServer(opts: ServerOptions): Promise<BlackboxServer> 
       }
       const onListening = (): void => {
         server.removeListener('error', onError)
-        resolvePromise(port)
+        const address = server.address()
+        if (address === null || typeof address === 'string') {
+          rejectPromise(new Error('HTTP server did not report a TCP address after listen'))
+          return
+        }
+        resolvePromise((address as AddressInfo).port)
       }
       server.once('error', onError)
       server.once('listening', onListening)

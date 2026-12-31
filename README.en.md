@@ -5,6 +5,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#standalone-macos-app-local-experimental-build">macOS app</a> ·
   <a href="#what-you-can-do">Features</a> ·
   <a href="#supported-sources">Supported sources</a> ·
   <a href="#dsh-plugin">DSH plugin</a> ·
@@ -71,6 +72,36 @@ npx agent-blackbox-core demo --ui
 ~~~
 
 Install **agent-blackbox-core**; run it with the **blackbox** command.
+
+## Standalone macOS app (local experimental build)
+
+The repository includes a native macOS shell that opens the existing Blackbox UI in its own window. This is an experimental build for local use, not a Developer ID-signed and notarized release build for public distribution. It requires macOS 14 or later, a Swift toolchain, Node.js, and npm. From the repository root, run:
+
+~~~bash
+./script/build_and_run.sh --build-only
+~~~
+
+`--build-only` builds and verifies the repository's `.app` without launching it, stopping a preview, or replacing the copy in `/Applications`. `--verify` launches the build and checks the local service; `--install` copies it to `/Applications/Agent Blackbox.app` and launches it. Both `--verify` and `--install` first stop managed app instances; `--install` also replaces the bundle in `/Applications`. The embedded service listens on `127.0.0.1` only.
+
+To check sidecar startup, shutdown, and port release without opening a second app window or stopping a running preview, run `--build-only` first, then:
+
+~~~bash
+bash script/accept-macos-lifecycle.sh
+~~~
+
+The check starts the packaged Node sidecar with temporary session and cache directories, verifies READY and health responses, invokes the app termination delegate, and confirms graceful shutdown and port release. It does not read real sessions or simulate a GUI window event.
+
+To install it in Applications, run:
+
+~~~bash
+./script/build_and_run.sh --install
+~~~
+
+The app resolves the sessions directory in this order: an explicit in-app selection, inherited `DSH_SESSIONS_DIR`, inherited `DSH_HOME/sessions/`, the `sessions/` child of DSH NEXT's saved home, inherited `DSH_DESKTOP_NEXT_HOME/sessions/`, then `~/.dsh/sessions/`. It reads only the absolute `home` path from `~/Library/Application Support/DSH NEXT/home/desktop-next-location.json`; `DSH_DESKTOP_NEXT_HOME` is used only when that file is missing or invalid. DSH NEXT's `desktop-next-last-home.json` records the previous launch directory and is not the current directory setting; the app does not read it. Use **Change directory…** at the top of the window to select a `sessions/` directory or a DSH home directory, which resolves to its `sessions/` child. The choice is stored in `~/Library/Application Support/AgentBlackbox/settings.json`, outside the DSH tree. Finder launch does not load environment variables from shell configuration. App caches are written under `~/Library/Caches/AgentBlackbox/`, outside the DSH directory.
+
+The app reads session records from the selected DSH sessions directory and the single DSH NEXT home-path pointer described above. The pointer must be a private regular file owned by the current user, and its absolute path must point to an existing real directory. The app does not read DSH provider credentials, model settings, plugin settings, pricing files, or other profile files, and it does not modify DSH NEXT settings, the DSH profile, sessions, or other DSH files. If the directory cannot be read, the window shows a recovery prompt to choose another directory. Automatic updates are not enabled: Developer ID signing, notarization, and an update feed are not ready. The ad-hoc signature used by the local script is for local experiments only.
+
+The app can independently inspect and analyze existing sessions, but it does not launch agents, sign in to accounts, or manage the DSH runtime/profile; DSH remains responsible for those tasks.
 
 ## What you can do
 

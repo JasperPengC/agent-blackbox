@@ -5,6 +5,7 @@
 
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
+  <a href="#macos-独立应用本机实验版">macOS 应用</a> ·
   <a href="#你可以用它做什么">功能</a> ·
   <a href="#支持的数据源">支持范围</a> ·
   <a href="#dsh-插件">DSH 插件</a> ·
@@ -71,6 +72,36 @@ npx agent-blackbox-core demo --ui
 ~~~
 
 npm 安装包名是 **agent-blackbox-core**，安装后运行 **blackbox** 命令。
+
+## macOS 独立应用（本机实验版）
+
+仓库包含一个原生 macOS 外壳，可在独立窗口打开现有 Blackbox 界面。它是供本机试用的实验构建，不是面向公开分发的 Developer ID 签名、公证版。需要 macOS 14 或更新版本、Swift 工具链、Node.js 与 npm；在仓库根目录运行：
+
+~~~bash
+./script/build_and_run.sh --build-only
+~~~
+
+`--build-only` 构建并校验仓库内的 `.app`，不会启动应用、关闭现有预览或替换 `/Applications` 中的副本。`--verify` 会启动构建结果并检查本机服务；`--install` 会把它复制到 `/Applications/Agent Blackbox.app` 后启动。`--verify` 和 `--install` 都会先关闭由本脚本管理的现有本机应用实例；`--install` 还会替换 `/Applications/Agent Blackbox.app`。应用内服务只监听 `127.0.0.1`。
+
+要在不打开第二个应用窗口、不停止现有预览的情况下验证 sidecar 启停和端口回收，先运行 `--build-only`，再运行：
+
+~~~bash
+bash script/accept-macos-lifecycle.sh
+~~~
+
+该检查用临时会话目录和缓存目录启动实际打包的 Node sidecar，验证 READY、健康响应、应用终止回调、优雅停止与端口释放；它不会读取真实会话，也不模拟真实 GUI 窗口事件。
+
+要安装到“应用程序”目录，运行：
+
+~~~bash
+./script/build_and_run.sh --install
+~~~
+
+会话目录按以下顺序解析：应用内显式选择、继承的 `DSH_SESSIONS_DIR`、继承的 `DSH_HOME/sessions/`、DSH NEXT 保存的 home 下的 `sessions/`、继承的 `DSH_DESKTOP_NEXT_HOME/sessions/`，最后是 `~/.dsh/sessions/`。应用只读解析 `~/Library/Application Support/DSH NEXT/home/desktop-next-location.json` 中的绝对路径 `home` 字段；文件缺失或无效时才使用 `DSH_DESKTOP_NEXT_HOME`。DSH NEXT 的 `desktop-next-last-home.json` 只记录上次启动目录，不是当前目录设置，应用不会读取它。应用在窗口顶部“更改目录…”中可改选一个 `sessions/` 目录或 DSH home 目录；应用自己的选择保存在 `~/Library/Application Support/AgentBlackbox/settings.json`，与 DSH 数据分开。Finder 启动不会读取 shell 配置来补上环境变量。应用缓存写在 `~/Library/Caches/AgentBlackbox/`，不会写入 DSH 目录。
+
+应用只读取所选 DSH 会话目录中的会话记录，以及上述单个 DSH NEXT home 路径指针；指针必须是当前用户拥有的私有普通文件，且路径必须是绝对路径并指向现存的真实目录。应用不读取 DSH provider 凭据、模型设置、插件设置、定价文件或其他 profile 文件，也不修改 DSH NEXT 设置、DSH profile、会话或其他文件。目录不可读时，窗口会显示恢复提示，可重新选择目录。自动更新目前未启用；Developer ID 签名、公证流程和更新源尚未就绪，本机脚本使用的 ad-hoc 签名只供本地实验。
+
+因此它可以独立查看和分析已有会话，但不负责启动 agent、登录账号或管理 DSH runtime/profile；这部分仍由 DSH 提供。
 
 ## 你可以用它做什么
 

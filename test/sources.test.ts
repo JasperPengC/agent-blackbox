@@ -89,6 +89,23 @@ test('pricing: 模型名归一化与 provider 别名', () => {
   assert.equal(price!.currency, 'CNY')
 })
 
+test('pricing: standalone app does not suggest editing DSH pricing files', () => {
+  const oldDesktopMode = process.env['BLACKBOX_DESKTOP_APP']
+  const oldPricingFile = process.env['BLACKBOX_PRICING']
+  try {
+    process.env['BLACKBOX_DESKTOP_APP'] = '1'
+    process.env['BLACKBOX_PRICING'] = join(tmpdir(), 'blackbox-no-user-pricing.json')
+    const pricing = loadPricing()
+    assert.match(pricing.note, /本机应用仅使用内置价格/)
+    assert.doesNotMatch(pricing.note, /~\/\.dsh\/blackbox\/pricing\.json/)
+  } finally {
+    if (oldDesktopMode === undefined) delete process.env['BLACKBOX_DESKTOP_APP']
+    else process.env['BLACKBOX_DESKTOP_APP'] = oldDesktopMode
+    if (oldPricingFile === undefined) delete process.env['BLACKBOX_PRICING']
+    else process.env['BLACKBOX_PRICING'] = oldPricingFile
+  }
+})
+
 test('pricing: 未知模型必须返回 missing，绝不编造', () => {
   const pricing = loadPricing()
   const r = estimateCost(pricing, 'some-brand-new-model-9000', { in: 1e6, out: 1e6, cached: 0 })

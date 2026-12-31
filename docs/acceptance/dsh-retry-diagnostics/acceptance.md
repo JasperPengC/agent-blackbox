@@ -18,7 +18,7 @@
 
 独立原生序号 oracle 与适配器/索引的 phase、source seq、元数据字段、活动类型与 seq、状态分类比较差异均为 0。序号重复按每个会话的全局原生 seq 检查，计数为 0。真实父子合并检查 9 个含重试父会话、1,573 条记录与 4,717 个调度/启动/活动 evidence（其中 1,572 个 activity evidence）；parent 与 catalog 实际引用并被合并的 child raw rows 均纳入。完整 `(run, session, retryId, turn, step, retry)` key、status 和 phase evidence 多重集差异均为 0，raw evidence 丢失/重复/错 owner/runtime/type/source seq 差异为 0。脚本把关键错误计数显式初始化为 0，发现非零问题时以失败退出。
 
-同一脚本另选一条不含子会话、重试数不超过 500 且含后续活动的真实 DSH 会话，独立解码后启动 loopback HTTP 路由，请求 `/api/retries?full=1&limit=500`，逐项比较总数、key、状态、调度/启动源序号和活动类型/源序号。该会话返回 HTTP 200、`full` 范围、加载完成，1/1 条记录都观察到后续活动；产品与 oracle 完全一致，差异为 0。2026-12-30 最终重跑的合并索引 3 次全量 query p50 为 62.559 ms，p95 为 70.277 ms。
+同一脚本另选一条不含子会话、重试数不超过 500 且含后续活动的真实 DSH 会话，独立解码后启动 loopback HTTP 路由，请求 `/api/retries?full=1&limit=500`，逐项比较总数、key、状态、调度/启动源序号和活动类型/源序号。该会话返回 HTTP 200、`full` 范围、加载完成，1/1 条记录都观察到后续活动；产品与 oracle 完全一致，差异为 0。2026-12-31 最终重跑的合并索引 3 次全量 query p50 为 58.485 ms，p95 为 68.515 ms。
 
 聚合详情见 [`local-sessions.json`](local-sessions.json)。运行时输出文件以 `0600` 权限创建；仓库中的副本只含匿名聚合计数，已检查不含路径、会话正文、工具参数和凭据。重试错误文本是产品中可见的源证据；本验收文件不复制这些文本。
 
