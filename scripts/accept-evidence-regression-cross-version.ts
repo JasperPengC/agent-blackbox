@@ -566,7 +566,7 @@ process.stdout.write(JSON.stringify({
   },
   schema: {
     directV1ToV2: { comparable: directComparison.comparable, warnings: directComparison.warnings },
-    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction and developer/message projections are normalized',
+    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction, developer/message, and model/selection projections are normalized',
   },
   syntheticBoundaryRegression: {
     scenario: 'scheduled + started + allowlisted dsh-internal raw + EOF before agent activity',

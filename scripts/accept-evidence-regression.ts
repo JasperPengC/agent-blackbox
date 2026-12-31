@@ -253,19 +253,27 @@ const cohortComparison = compareReliabilitySnapshots(
 assert.equal(cohortBaseline.coverage.discovered, 15)
 assert.equal(cohortBaseline.coverage.scanned, 15)
 assert.equal(cohortBaseline.coverage.full, 15)
-assert.equal(cohortBaseline.coverage.rawEvents, 271)
+// The real 15-session cohort changes as local sessions grow; compare both scans
+// against each other instead of pinning yesterday's raw event count.
+assert.ok(cohortBaseline.coverage.rawEvents > 0)
 assert.equal(cohortBaseline.coverage.opaqueRawEvents, 0)
 assert.equal(cohortBaseline.coverage.truncatedEvents, 0)
 assert.equal(cohortBaseline.coverage.decoderIssues, 0)
 assert.equal(cohortBaseline.coverage.skipped, 0)
 assert.equal(cohortBaseline.coverage.partial, 0)
 assert.equal(cohortBaseline.coverage.unscanned, 0)
-assert.equal(cohortBaseline.patterns.length, 4)
+assert.ok(cohortBaseline.patterns.length > 0)
 assert.deepEqual(cohortCandidate.coverage, cohortBaseline.coverage)
-assert.equal(cohortCandidate.patterns.length, 4)
+assert.deepEqual(cohortCandidate.patterns, cohortBaseline.patterns)
 assert.equal(cohortComparison.comparable, true)
 assert.deepEqual(cohortComparison.warnings, [])
-assert.deepEqual(cohortComparison.summary, { new: 0, increased: 0, decreased: 0, unchanged: 4, not_observed: 0 })
+assert.deepEqual(cohortComparison.summary, {
+  new: 0,
+  increased: 0,
+  decreased: 0,
+  unchanged: cohortBaseline.patterns.length,
+  not_observed: 0,
+})
 process.stdout.write(JSON.stringify({
   scope: 'local DSH logs read only; artifacts private temporary files; no transcripts retained',
   metrics,

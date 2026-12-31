@@ -117,7 +117,7 @@ In DSH sessions, the **Retries** tab shows scheduled, started, and subsequent-ac
 
 The reliability page groups repeated tool failures, unknown results, and DSH retry record issues across local sessions, with scan coverage shown alongside them. Each pattern links back to its source-session evidence.
 
-“Not read” does not mean “did not happen.” Tail reads, truncated content, and decoding issues in large sessions affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. Later model activity also does not mean the overall task succeeded.
+“Not read” does not mean “did not happen.” Tail reads, truncated content, and decoding issues in large sessions affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. A schema-validated `model/selection` records only a route choice for the next step, not a request or activity; provider/model values are omitted from the projection. Later model activity also does not mean the overall task succeeded.
 
 If a pattern does not occur in real sessions, that is not treated as proof that it was verified or fixed. Candidate acceptance records separate real-world coverage from fixed regression fixtures.
 

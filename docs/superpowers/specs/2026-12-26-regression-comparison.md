@@ -8,7 +8,7 @@
 
 可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 和严格校验器生成的 `dsh-schema-projected` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
 
-DSH projection 只接受 `@deepseek-ai/dsh@0.4.0-rc.2` 已核对的精确子集：`compaction/summary` 需满足固定 envelope/data/block 形状并声明 `llmStreamCall: true`，投影不保留摘要、输出或调用正文；`developer/message` 仅接收 `tool-registry` source、非空精确 `tool-addition` / `tool-removal` blocks、`surfaceOp: "append"`、没有 `sourceEventSeqs`，且 `headerSeq` 只在存在 tool addition 时出现并早于当前 seq。`replace` 需要完整 ordered surface 上下文，带 source refs 的记录需要证明引用完整性；适配器当前不具备这些上下文，所以仍保留为 opaque raw。其它 source、block、额外字段和错形状也保持 raw。该 allowlist 不是 DSH parser 的替代品。
+DSH projection 只接受 `@deepseek-ai/dsh@0.4.0-rc.2` 已核对的精确子集：`compaction/summary` 需满足固定 envelope/data/block 形状并声明 `llmStreamCall: true`，投影不保留摘要、输出或调用正文；`developer/message` 仅接收 `tool-registry` source、非空精确 `tool-addition` / `tool-removal` blocks、`surfaceOp: "append"`、没有 `sourceEventSeqs`，且 `headerSeq` 只在存在 tool addition 时出现并早于当前 seq；`model/selection` 仅接受已知 envelope/data 字段、有效原生 seq/time、非空 provider/model 和可选非空 `reasoningEffort`。模型选择投影只保留事件类型与原生 seq，不复制路由值，也不生成 `llm.activity`，因为它只表示下一步选择而非请求事实。三类投影的未知字段和错形状均继续保留为 opaque raw。`replace` 需要完整 ordered surface 上下文，带 source refs 的记录需要证明引用完整性；适配器当前不具备这些上下文，所以仍保留为 opaque raw。该 allowlist 不是 DSH parser 的替代品。
 
 ## 比较
 
