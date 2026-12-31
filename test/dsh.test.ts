@@ -80,6 +80,21 @@ function runAdapter(lines: string[]): Draft[] {
   return out
 }
 
+function compactionSummaryData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    compactionId: 'compaction-test',
+    summary: [{ type: 'text', text: 'summary '.repeat(700) }],
+    shadowedRange: { start: 1, end: 12 },
+    shadowedSeqs: [1, 2, 3],
+    shadowedTokenCount: 1200,
+    provider: 'test-provider',
+    model: 'test-model',
+    rawOutput: [{ type: 'text', text: 'raw summary '.repeat(700) }],
+    llmStreamCall: true,
+    ...overrides,
+  }
+}
+
 test('decodeFrames: 多帧拼接能一次解完', () => {
   const f1 = zstdCompressSync(Buffer.from('{"a":1}\n{"a":2}\n'))
   const f2 = zstdCompressSync(Buffer.from('{"a":3}\n'))
@@ -152,6 +167,45 @@ test('dsh: 隐藏 LLM request 遥测显式标记为内部 raw', () => {
   const raw = drafts.filter((draft) => draft.kind === 'raw')
   assert.deepEqual(raw.map((draft) => draft.data?.['stream']), ['dsh-internal', 'dsh-internal'])
   assert.deepEqual(raw.map((draft) => draft.data?.['line']), types)
+})
+
+test('dsh: compaction/summary 按已知 schema 字段投影模型调用事实，未知结构保留 raw', () => {
+  const t0 = 1_700_000_000_000
+  const session = line({ type: 'session', version: 4, id: 's', createdAt: t0 })
+  const valid = runAdapter([
+    session,
+    line({ type: 'compaction/summary', seq: 9, time: t0 + 10, data: compactionSummaryData() }),
+  ])
+  const activity = valid.find((draft) => draft.kind === 'llm.activity')
+  assert.equal(activity?.sourceSeq, 9)
+  assert.deepEqual(activity?.data, {
+    activity: 'message',
+    source: { runtime: 'dsh', type: 'compaction/summary', seq: 9 },
+  })
+  assert.equal(valid.some((draft) => draft.kind === 'raw'), false, '长 summary 文本不应被复制进 reliability projection')
+
+  const invalidCases = [
+    compactionSummaryData({ llmStreamCall: false }),
+    compactionSummaryData({ shadowedRange: { start: 12, end: 1 } }),
+    compactionSummaryData({ summary: [{ type: 'unrecognized-block', text: 'x' }] }),
+    compactionSummaryData({ futureSemanticField: true }),
+  ]
+  for (const data of invalidCases) {
+    const drafts = runAdapter([
+      session,
+      line({ type: 'compaction/summary', seq: 9, time: t0 + 10, data }),
+    ])
+    assert.equal(drafts.some((draft) => draft.kind === 'llm.activity'), false)
+    const raw = drafts.find((draft) => draft.kind === 'raw')
+    assert.equal(raw?.data?.['truncated'], true, 'unknown or malformed summary must retain the existing coverage blocker')
+    assert.equal(typeof raw?.data?.['originalLength'] === 'number' && raw.data['originalLength'] > 4000, true)
+  }
+  const unknownEnvelope = runAdapter([
+    session,
+    line({ type: 'compaction/summary', seq: 9, time: t0 + 10, data: compactionSummaryData(), futureEnvelopeField: true }),
+  ])
+  assert.equal(unknownEnvelope.some((draft) => draft.kind === 'llm.activity'), false)
+  assert.equal(unknownEnvelope.find((draft) => draft.kind === 'raw')?.data?.['truncated'], true)
 })
 
 test('dsh: model / provider 从 request/header 补发，不改变会话状态', () => {

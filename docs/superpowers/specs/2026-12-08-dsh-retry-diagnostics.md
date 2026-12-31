@@ -13,6 +13,7 @@
 - 新增 `llm.retry`，`data.phase` 为 `scheduled` 或 `started`，严格保留有效的 retryId、retry、maxRetries、provider、mode、policyKey、delayMs 与 failure（message/code/status）。缺字段不填虚构默认值。
 - 新增 `llm.activity`，`data.activity` 为 `attempt` 或 `message`。每条 assistant 源事件至多产生一个 activity，即使 message 只有工具块也保留。现有文本、用量事件保持兼容。
 - 两类事件的 `data.source` 为 `{runtime:'dsh',type,seq?,turn?,step?}`。原生 seq 和 turn/step 只接纳非负安全整数；无效字段不参与关联。API `seq` 与源 seq 分开，源 seq 在多 agent 合并后不丢失。
+- 对 DSH `compaction/summary` 仅做可靠性投影：外层 envelope 和必要 data 字段通过已核对的 DSH schema、且 `llmStreamCall === true` 时，输出不含 summary/rawOutput 的 `llm.activity`，只保留原生类型和 seq。该事件没有同一步的 turn/step，不能满足 step-scoped retry activity；坏结构、未知字段和无模型调用标记继续作为 raw 阻断 coverage。此投影不表示完整 replay 解码。
 - 不把 attempt 的 stream、prompt、工具参数或正文复制进诊断数据。错误消息是源证据，可查看；HTML 必须转义。
 
 ## 重试诊断契约

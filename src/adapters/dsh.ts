@@ -139,6 +139,68 @@ function parseArgs(raw: unknown): unknown {
   }
 }
 
+const COMPACTION_SUMMARY_FIELDS = new Set([
+  'compactionId', 'sourceCommandId', 'summary', 'shadowedRange', 'shadowedSeqs', 'omittedSeqs',
+  'toolResultLimits', 'shadowedTokenCount', 'provider', 'model', 'maxTokens', 'usage', 'rawOutput', 'llmStreamCall',
+])
+const COMPACTION_ENVELOPE_FIELDS = new Set(['type', 'seq', 'time', 'data', 'ignorable'])
+const COMPACTION_CONTENT_BLOCK_TYPES = new Set([
+  'file', 'image', 'reasoning', 'text', 'tool-addition', 'tool-call', 'tool-removal',
+])
+
+function isCompactionContent(value: unknown): boolean {
+  return Array.isArray(value) && value.every((raw) => COMPACTION_CONTENT_BLOCK_TYPES.has(asStr(obj(raw)['type'])))
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+/**
+ * Reliability-only projection for the catalogued DSH compaction model call.
+ * Summary/rawOutput text is intentionally not copied into an activity marker.
+ * Unknown fields or malformed required fields stay raw so coverage remains blocked.
+ */
+function isCompactionSummaryModelCall(event: Json, data: Json, time: number): boolean {
+  if (event['type'] !== 'compaction/summary' || sourceInteger(event['seq']) === undefined) return false
+  if (Object.keys(event).some((key) => !COMPACTION_ENVELOPE_FIELDS.has(key))) return false
+  if (event['ignorable'] !== undefined && event['ignorable'] !== true) return false
+  if (typeof event['time'] !== 'number' || !Number.isFinite(time) || time < 0) return false
+  if (Object.keys(data).some((key) => !COMPACTION_SUMMARY_FIELDS.has(key))) return false
+  if (
+    typeof data['compactionId'] !== 'string' || data['compactionId'] === '' ||
+    !isCompactionContent(data['summary']) || !isCompactionContent(data['rawOutput']) ||
+    data['llmStreamCall'] !== true || typeof data['provider'] !== 'string' || data['provider'] === '' ||
+    typeof data['model'] !== 'string' || data['model'] === '' ||
+    !isNonNegativeNumber(data['shadowedTokenCount']) || !Array.isArray(data['shadowedSeqs']) ||
+    !data['shadowedSeqs'].every(isNonNegativeNumber)
+  ) return false
+
+  if (data['sourceCommandId'] !== undefined && typeof data['sourceCommandId'] !== 'string') return false
+  if (data['maxTokens'] !== undefined && !isNonNegativeNumber(data['maxTokens'])) return false
+  if (data['omittedSeqs'] !== undefined && (!Array.isArray(data['omittedSeqs']) || !data['omittedSeqs'].every(isNonNegativeNumber))) return false
+
+  const range = obj(data['shadowedRange'])
+  if (Object.keys(range).some((key) => key !== 'start' && key !== 'end')) return false
+  const start = sourceInteger(range['start'])
+  const end = sourceInteger(range['end'])
+  if (start === undefined || end === undefined || start > end) return false
+
+  if (data['toolResultLimits'] !== undefined) {
+    const limits = obj(data['toolResultLimits'])
+    if (!['thresholdChars', 'headChars', 'tailChars'].every((key) => isNonNegativeNumber(limits[key]))) return false
+    if (Object.keys(limits).some((key) => !['thresholdChars', 'headChars', 'tailChars'].includes(key))) return false
+  }
+  if (data['usage'] !== undefined) {
+    const usage = obj(data['usage'])
+    if (!isNonNegativeNumber(usage['inputTokens']) || !isNonNegativeNumber(usage['outputTokens'])) return false
+    const usageKeys = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens', 'totalTokens']
+    if (Object.keys(usage).some((key) => !usageKeys.includes(key))) return false
+    if (usageKeys.some((key) => usage[key] !== undefined && !isNonNegativeNumber(usage[key]))) return false
+  }
+  return true
+}
+
 export const dshAdapter: Adapter = {
   id: 'dsh',
   label: 'DeepSeek Harness (session.v4.jsonl)',
@@ -400,6 +462,18 @@ export const dshAdapter: Adapter = {
             { kind: 'checkpoint', data: { name: 'todo', note: `${done}/${todos.length} 完成` } },
             time,
           )
+          break
+        }
+        case 'compaction/summary': {
+          if (!isCompactionSummaryModelCall(o, data, time)) {
+            emitRaw(emit, JSON.stringify(o))
+            break
+          }
+          emitAt({
+            kind: 'llm.activity',
+            sourceSeq: sourceInteger(o['seq'])!,
+            data: { activity: 'message', source: dshSource(type, o['seq'], data) },
+          }, time)
           break
         }
         case 'request/header': {

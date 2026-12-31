@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { dshAdapter } from '../src/adapters/dsh.ts'
+import { analyzeReliabilitySession } from '../src/reliability.ts'
 import { decodeSessionEvents } from '../src/session-source.ts'
 import { buildIndex } from '../src/projector.ts'
 import { queryRetries } from '../src/retry-diagnostics.ts'
 import { cacheKey, readEvents } from '../src/event-cache.ts'
 import { DEFAULT_SNAPSHOT_QUERY, readSnapshot } from '../src/snapshot-cache.ts'
 import { createDiagnostics } from '../src/diagnostics.ts'
-import type { Draft } from '../src/schema.ts'
+import type { Draft, Event } from '../src/schema.ts'
 import type { SourceSession } from '../src/sources.ts'
 
 const t0 = 1_700_000_000_000
@@ -67,6 +68,44 @@ test('assistant 每条源记录至多一个 activity，工具块消息与 attemp
   assert.equal(drafts.filter((d) => d.kind === 'message.agent').length, 2)
   assert.equal(drafts.filter((d) => d.kind === 'usage').length, 1)
   assert.equal(JSON.stringify(drafts).includes('private'), false)
+})
+
+test('完整 schema 的 compaction summary 保留活动事实，但不归给无关 retry step', () => {
+  const drafts = adapt([
+    row('llm/retry', 10, { turn: 1, step: 2, retryId: 'r', retry: 1, maxRetries: 2, provider: 'test' }),
+    row('llm/retry-started', 11, { turn: 1, step: 2, retryId: 'r', retry: 1, maxRetries: 2, provider: 'test' }),
+    row('compaction/summary', 12, {
+      compactionId: 'compact-r',
+      summary: [{ type: 'text', text: 'redacted summary' }],
+      shadowedRange: { start: 1, end: 9 },
+      shadowedSeqs: [1, 2, 3],
+      shadowedTokenCount: 100,
+      provider: 'test',
+      model: 'test-model',
+      rawOutput: [{ type: 'text', text: 'redacted model output' }],
+      llmStreamCall: true,
+    }),
+  ])
+  const events: Event[] = drafts.map((draft, seq) => ({
+    v: 1,
+    seq,
+    t: typeof draft.t === 'number' ? draft.t : seq,
+    run: 's',
+    session: 's',
+    agent: 'lead',
+    kind: draft.kind,
+    ...(draft.sourceSeq === undefined ? {} : { sourceSeq: draft.sourceSeq }),
+    ...(draft.call === undefined ? {} : { call: draft.call }),
+    data: draft.data ?? {},
+  }))
+  const patterns = analyzeReliabilitySession({
+    runtime: 'dsh', sessionId: 's', file: '<synthetic>', partial: false, events,
+    diagnostics: { rawEvents: 0, truncatedEvents: 0, issues: [] },
+  })
+  assert.equal(patterns.some((pattern) => pattern.kind === 'retry_started_no_activity'), true, 'summary has no turn/step, so it cannot satisfy this retry-specific activity check')
+  const activity = events.find((event) => event.kind === 'llm.activity')
+  assert.equal(activity?.sourceSeq, 12)
+  assert.equal(activity?.data['activity'], 'message')
 })
 
 test('子会话合并保留 retry/activity 原生 seq，父子同 ID 不配对', () => {
