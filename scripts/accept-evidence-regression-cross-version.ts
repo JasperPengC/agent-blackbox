@@ -134,12 +134,16 @@ function scanFullReliability(
   let rawDeveloperMessageEvents = 0
   let truncatedDeveloperMessageEvents = 0
   let projectedDeveloperMessageEvents = 0
+  let rawModelSelectionEvents = 0
+  let projectedModelSelectionEvents = 0
   const schemaSequencesByFile = new Map<string, {
     rawCompactionSummary: number[]
     projectedCompactionSummary: number[]
     rawDeveloperMessage: number[]
     projectedDeveloperMessage: number[]
     truncatedDeveloperMessage: number[]
+    rawModelSelection: number[]
+    projectedModelSelection: number[]
   }>()
 
   for (const session of sessions) {
@@ -151,6 +155,8 @@ function scanFullReliability(
         rawDeveloperMessage: [] as number[],
         projectedDeveloperMessage: [] as number[],
         truncatedDeveloperMessage: [] as number[],
+        rawModelSelection: [] as number[],
+        projectedModelSelection: [] as number[],
       }
       coverage.scanned++
       coverage.full++
@@ -164,6 +170,9 @@ function scanFullReliability(
       projectedDeveloperMessageEvents += decoded.events.filter((event: any) =>
         event.kind === 'raw' && event.data?.stream === 'dsh-schema-projected' && event.data?.line === 'developer/message',
       ).length
+      projectedModelSelectionEvents += decoded.events.filter((event: any) =>
+        event.kind === 'raw' && event.data?.stream === 'dsh-schema-projected' && event.data?.line === 'model/selection',
+      ).length
       for (const event of decoded.events) {
         if (event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary') {
           const seq = event.data?.source?.seq
@@ -171,12 +180,21 @@ function scanFullReliability(
           continue
         }
         if (event.kind !== 'raw') continue
+        if (event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection') {
+          const projectedSeq = event.data?.source?.seq
+          if (Number.isSafeInteger(projectedSeq) && projectedSeq >= 0) sequenceAudit.projectedModelSelection.push(projectedSeq)
+          continue
+        }
         const type = rawSourceType(event)
         const seq = rawSourceSeq(event)
         if (type === 'compaction/summary' && seq !== undefined) sequenceAudit.rawCompactionSummary.push(seq)
         if (type === 'developer/message' && seq !== undefined) {
           sequenceAudit.rawDeveloperMessage.push(seq)
           if (event.data['truncated'] === true) sequenceAudit.truncatedDeveloperMessage.push(seq)
+        }
+        if (type === 'model/selection' && seq !== undefined) {
+          sequenceAudit.rawModelSelection.push(seq)
+          rawModelSelectionEvents++
         }
         if (event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message') {
           const projectedSeq = event.data?.source?.seq
@@ -237,6 +255,8 @@ function scanFullReliability(
     rawDeveloperMessageEvents,
     truncatedDeveloperMessageEvents,
     projectedDeveloperMessageEvents,
+    rawModelSelectionEvents,
+    projectedModelSelectionEvents,
     schemaSequencesByFile,
   }
 }
@@ -336,16 +356,19 @@ let oldRawEvents = 0
 let oldOpaqueRawEvents = 0
 let oldCompactionSummaryEvents = 0
 let oldDeveloperMessageEvents = 0
+let oldModelSelectionEvents = 0
 let oldTruncatedCompactionSummaryEvents = 0
 let oldTruncatedDeveloperMessageEvents = 0
 let candidateProjectedCompactionEvents = 0
 let candidateProjectedDeveloperMessages = 0
+let candidateProjectedModelSelections = 0
 for (const session of baselineDiscovered) {
   const decoded = baselineDecoder.decodeSessionWithDiagnostics(session, false, 1)
   oldRawEvents += decoded.diagnostics.rawEvents
   oldOpaqueRawEvents += decoded.events.filter((event: { kind: string; data: Record<string, unknown> }) => event.kind === 'raw' && event.data['stream'] !== 'dsh-internal').length
   oldCompactionSummaryEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'compaction/summary').length
   oldDeveloperMessageEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'developer/message').length
+  oldModelSelectionEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'model/selection').length
   oldTruncatedCompactionSummaryEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'compaction/summary' && event.data['truncated'] === true).length
   oldTruncatedDeveloperMessageEvents += decoded.events.filter((event: any) => rawSourceType(event) === 'developer/message' && event.data['truncated'] === true).length
   assert.equal(decoded.diagnostics.issues.length, 0)
@@ -357,14 +380,18 @@ for (const session of baselineDiscovered) {
   candidateProjectedDeveloperMessages += current.events.filter((event: any) =>
     event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message',
   ).length
+  candidateProjectedModelSelections += current.events.filter((event: any) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection',
+  ).length
   assert.equal(current.diagnostics.truncatedEvents, 0)
   assert.equal(current.diagnostics.issues.length, 0)
 }
 assert.equal(oldCompactionSummaryEvents, candidateProjectedCompactionEvents)
 assert.equal(oldDeveloperMessageEvents, candidateProjectedDeveloperMessages)
+assert.equal(oldModelSelectionEvents, candidateProjectedModelSelections)
 assert.equal(oldRawEvents, baselineV1.coverage.rawEvents)
 assert.equal(oldRawEvents - oldCompactionSummaryEvents, candidateV2.coverage.rawEvents)
-assert.equal(oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents, 0)
+assert.equal(oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents, 0)
 assert.equal(oldTruncatedCompactionSummaryEvents + oldTruncatedDeveloperMessageEvents, baselineV1.coverage.truncatedEvents)
 assert.equal(baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents, candidateV2.coverage.truncatedEvents)
 assert.equal(candidateV2.coverage.opaqueRawEvents, 0)
@@ -379,10 +406,10 @@ const baselineV2 = {
   coverage: {
     ...baselineV1.coverage,
     rawEvents: oldRawEvents - oldCompactionSummaryEvents,
-    opaqueRawEvents: oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents,
+    opaqueRawEvents: oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents,
     truncatedEvents: baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents,
     warnings: baselineV1.coverage.warnings.flatMap((warning: string) => {
-      if (warning === 'raw_events_present') return oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents === 0 ? [] : ['opaque_raw_events_present']
+      if (warning === 'raw_events_present') return oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents === 0 ? [] : ['opaque_raw_events_present']
       if (warning === 'truncated_events_present') return baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents === 0 ? [] : ['truncated_events_present']
       return [warning]
     }).sort(),
@@ -437,12 +464,16 @@ const baselineDeepV1 = baselineSnapshots.toReliabilitySnapshot(baselineDeepScan.
 const candidateDeepV2 = toReliabilitySnapshot(candidateDeepScan.report)
 const projectedCompactionCalls = candidateDeepScan.projectedCompactionSummaryCalls
 const projectedDeveloperMessages = candidateDeepScan.projectedDeveloperMessageEvents
+const projectedModelSelections = candidateDeepScan.projectedModelSelectionEvents
 let matchedProjectedDeveloperTruncations = 0
 let baselineCompactionSeqCount = 0
 let baselineDeveloperSeqCount = 0
 let candidateCompactionProjectionSeqCount = 0
 let candidateDeveloperProjectionSeqCount = 0
 let candidateDeveloperRawSeqCount = 0
+let baselineModelSelectionSeqCount = 0
+let candidateModelSelectionProjectionSeqCount = 0
+let candidateModelSelectionRawSeqCount = 0
 for (const session of baselineAllSessions) {
   const baselineSequences = baselineDeepScan.schemaSequencesByFile.get(session.file)
   const candidateSequences = candidateDeepScan.schemaSequencesByFile.get(session.file)
@@ -465,11 +496,22 @@ for (const session of baselineAllSessions) {
   )
   const projectedDeveloperSeqs = new Set(candidateSequences.projectedDeveloperMessage)
   matchedProjectedDeveloperTruncations += baselineSequences.truncatedDeveloperMessage.filter((seq) => projectedDeveloperSeqs.has(seq)).length
+  const candidateModelSelectionSeqs = [...candidateSequences.rawModelSelection, ...candidateSequences.projectedModelSelection]
+  assert.equal(new Set(baselineSequences.rawModelSelection).size, baselineSequences.rawModelSelection.length)
+  assert.equal(new Set(candidateModelSelectionSeqs).size, candidateModelSelectionSeqs.length)
+  assert.deepEqual(
+    sorted(candidateModelSelectionSeqs),
+    sorted(baselineSequences.rawModelSelection),
+    'model/selection projection 必须保留同一会话的每个原生 seq 一次',
+  )
   baselineCompactionSeqCount += baselineSequences.rawCompactionSummary.length
   baselineDeveloperSeqCount += baselineSequences.rawDeveloperMessage.length
+  baselineModelSelectionSeqCount += baselineSequences.rawModelSelection.length
   candidateCompactionProjectionSeqCount += candidateSequences.projectedCompactionSummary.length
   candidateDeveloperProjectionSeqCount += candidateSequences.projectedDeveloperMessage.length
   candidateDeveloperRawSeqCount += candidateSequences.rawDeveloperMessage.length
+  candidateModelSelectionProjectionSeqCount += candidateSequences.projectedModelSelection.length
+  candidateModelSelectionRawSeqCount += candidateSequences.rawModelSelection.length
 }
 assert.ok(projectedCompactionCalls > 0)
 assert.equal(baselineCompactionSeqCount, baselineDeepScan.rawCompactionSummaryEvents)
@@ -477,20 +519,23 @@ assert.equal(candidateCompactionProjectionSeqCount, projectedCompactionCalls)
 assert.equal(candidateDeveloperProjectionSeqCount, projectedDeveloperMessages)
 assert.equal(baselineDeveloperSeqCount, baselineDeepScan.rawDeveloperMessageEvents)
 assert.equal(candidateDeveloperRawSeqCount + candidateDeveloperProjectionSeqCount, baselineDeveloperSeqCount)
+assert.equal(baselineModelSelectionSeqCount, baselineDeepScan.rawModelSelectionEvents)
+assert.equal(candidateModelSelectionProjectionSeqCount, projectedModelSelections)
+assert.equal(candidateModelSelectionRawSeqCount + candidateModelSelectionProjectionSeqCount, baselineModelSelectionSeqCount)
 assert.ok(baselineDeepScan.report.coverage.rawEvents >= projectedCompactionCalls)
-assert.ok(baselineDeepScan.report.coverage.opaqueRawEvents >= projectedCompactionCalls + projectedDeveloperMessages)
+assert.ok(baselineDeepScan.report.coverage.opaqueRawEvents >= projectedCompactionCalls + projectedDeveloperMessages + projectedModelSelections)
 assert.ok(baselineDeepScan.report.coverage.truncatedEvents >= baselineDeepScan.truncatedCompactionSummaryEvents + baselineDeepScan.truncatedDeveloperMessageEvents)
 assert.equal(matchedProjectedDeveloperTruncations, baselineDeepScan.truncatedDeveloperMessageEvents)
 const normalizedBaselineDeepCoverage = {
   ...baselineDeepV1.coverage,
   rawEvents: baselineDeepV1.coverage.rawEvents - projectedCompactionCalls,
-  opaqueRawEvents: baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages,
+  opaqueRawEvents: baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections,
   truncatedEvents: baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations,
   // Translate only raw/truncated warning categories whose counts changed under the
   // verified projections. Preserve every other baseline warning from the scan.
   warnings: [
     ...baselineDeepScan.report.coverage.warnings.filter((warning: string) => warning !== 'opaque_raw_events_present' && warning !== 'truncated_events_present'),
-    ...(baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages > 0 ? ['opaque_raw_events_present'] : []),
+    ...(baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections > 0 ? ['opaque_raw_events_present'] : []),
     ...(baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations > 0 ? ['truncated_events_present'] : []),
   ].sort(),
 }
@@ -572,6 +617,7 @@ process.stdout.write(JSON.stringify({
     candidateCoverage: candidateDeepV2.coverage,
     validatedCompactionSummaryCallsProjected: projectedCompactionCalls,
     validatedDeveloperMessageMetadataProjected: projectedDeveloperMessages,
+    validatedModelSelectionMetadataProjected: projectedModelSelections,
     matchedBaselineDeveloperMessageRaw: baselineDeepScan.rawDeveloperMessageEvents,
     removedBaselineDeveloperMessageTruncations: matchedProjectedDeveloperTruncations,
     comparable: fullReadComparison.comparable,

@@ -278,8 +278,9 @@ test('未知raw、truncated或decoder issue可能隐藏activity时不生成provi
       event(3, 'raw', { stream: 'dsh-internal', line: 'web/deepseek-search-llm-request' }),
       event(4, 'raw', { stream: 'dsh-internal', line: 'session/title-llm-request' }),
       event(5, 'raw', { stream: 'dsh-schema-projected', line: 'developer/message' }),
+      event(6, 'raw', { stream: 'dsh-schema-projected', line: 'model/selection' }),
     ],
-    diagnostics: { rawEvents: 4, truncatedEvents: 0, issues: [] },
+    diagnostics: { rawEvents: 5, truncatedEvents: 0, issues: [] },
   })
   assert.deepEqual(knownInternal.map((pattern) => pattern.kind), ['retry_started_no_activity'])
 })

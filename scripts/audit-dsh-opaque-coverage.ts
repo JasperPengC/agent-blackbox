@@ -66,6 +66,7 @@ let projectedCompactionSummaryCalls = 0
 let projectedCompactionSummaryCallsFull = 0
 let projectedCompactionSummaryCallsTail = 0
 let projectedDeveloperMessageEvents = 0
+let projectedModelSelectionEvents = 0
 
 for (const session of sessions) {
   const decoded = decodeSessionWithDiagnostics(session, fullRead, 1)
@@ -81,6 +82,9 @@ for (const session of sessions) {
   else projectedCompactionSummaryCallsFull += projectedForSession
   projectedDeveloperMessageEvents += decoded.events.filter((event) =>
     event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message',
+  ).length
+  projectedModelSelectionEvents += decoded.events.filter((event) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection',
   ).length
 
   const opaque = decoded.events.filter((event) => isOpaqueRawEvent(event, 'dsh'))
@@ -135,6 +139,7 @@ process.stdout.write(JSON.stringify({
     truncatedEvents,
     projectedCompactionSummaryCalls,
     projectedDeveloperMessageEvents,
+    projectedModelSelectionEvents,
     projectedCompactionSummaryCallsByCoverage: {
       full: projectedCompactionSummaryCallsFull,
       tail: projectedCompactionSummaryCallsTail,

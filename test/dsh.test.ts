@@ -226,6 +226,53 @@ test('dsh: compaction/summary 按已知 schema 字段投影模型调用事实，
   assert.equal(unknownEnvelope.find((draft) => draft.kind === 'raw')?.data?.['truncated'], true)
 })
 
+test('dsh: model/selection 仅投影已验证的下一步路由选择事实', () => {
+  const t0 = 1_700_000_000_000
+  const session = line({ type: 'session', version: 4, id: 's', createdAt: t0 })
+  const event = {
+    type: 'model/selection',
+    seq: 14,
+    time: t0 + 10,
+    ignorable: true,
+    data: { provider: 'private-provider-route', model: 'private-model-id', reasoningEffort: 'high' },
+  }
+  const drafts = runAdapter([session, line(event)])
+  const marker = drafts.find((draft) => draft.data?.['line'] === 'model/selection')
+  assert.deepEqual(marker, {
+    kind: 'raw',
+    sourceSeq: 14,
+    t: 10,
+    data: {
+      stream: 'dsh-schema-projected',
+      line: 'model/selection',
+      source: { runtime: 'dsh', type: 'model/selection', seq: 14 },
+    },
+  })
+  assert.doesNotMatch(JSON.stringify(marker), /private-provider-route|private-model-id|high/)
+  assert.equal(drafts.filter((draft) => draft.kind === 'llm.activity').length, 0, '选择路由不是已发生的模型调用')
+  assert.equal(drafts.filter((draft) => draft.kind === 'session.start').length, 1, '选择路由不能改写实际使用模型元数据')
+
+  const invalid: Record<string, unknown>[] = [
+    { provider: '', model: 'm' },
+    { provider: 'p', model: '' },
+    { provider: 'p', model: 'm', reasoningEffort: '' },
+    { provider: 'p', model: 'm', reasoningEffort: 1 },
+    { provider: 'p', model: 'm', futureField: true },
+  ]
+  for (const data of invalid) {
+    const rejectedEvent = { type: 'model/selection', seq: 15, time: t0 + 11, data }
+    const result = runAdapter([session, line(rejectedEvent)])
+    assert.equal(result.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), false)
+    const raw = result.find((draft) => draft.kind === 'raw')
+    assert.equal(raw?.data?.['line'], line(rejectedEvent))
+    assert.equal(raw?.data?.['truncated'], undefined)
+  }
+  const invalidEnvelope = { type: 'model/selection', seq: 16, time: t0 + 12, futureEnvelopeField: true, data: { provider: 'p', model: 'm' } }
+  const rejectedEnvelope = runAdapter([session, line(invalidEnvelope)])
+  assert.equal(rejectedEnvelope.some((draft) => draft.data?.['stream'] === 'dsh-schema-projected'), false)
+  assert.equal(rejectedEnvelope.find((draft) => draft.kind === 'raw')?.data?.['line'], line(invalidEnvelope))
+})
+
 test('dsh: developer/message 只投影已观察的 surface 元数据，不泄漏正文或关联 ID', () => {
   const t0 = 1_700_000_000_000
   const drafts = runAdapter([
