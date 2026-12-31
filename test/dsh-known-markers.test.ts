@@ -62,6 +62,82 @@ const deliveryAccepted = (overrides: Record<string, unknown> = {}): Record<strin
   ...overrides,
 })
 
+const prune = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  shadowedRange: { start: 2, end: 1 },
+  shadowedSeqs: [2, 1],
+  shadowedTokenCount: 321,
+  ...overrides,
+})
+
+const surfaceAppend = (type: string, seq: number): string => row(type, seq, {}, { surfaceOp: 'append' })
+
+const surfaceReplace = (type: string, seq: number, startSeq: number, endSeq: number, sourceEventSeqs: number[]): string =>
+  row(type, seq, {}, { surfaceOp: { op: 'replace', startSeq, endSeq }, sourceEventSeqs })
+
+const goalSnapshotChange = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  kind: 'goal/change',
+  version: 1,
+  operation: 'block',
+  goal: {
+    id: 'private-goal-id',
+    revision: 2,
+    objective: 'private objective text',
+    phase: 'blocked',
+    maxGoalRounds: 8,
+    blockedReason: { code: 'private-code', message: 'private blocked reason' },
+  },
+  roundsStarted: 1,
+  createdAt: 1_700_000_000_000,
+  updatedAt: 1_700_000_000_001,
+  ...overrides,
+})
+
+const goalClearChange = (): Record<string, unknown> => ({
+  kind: 'goal/change',
+  version: 1,
+  operation: 'clear',
+  cleared: { id: 'private-cleared-goal-id', revision: 3 },
+  clearedAt: 1_700_000_000_002,
+})
+
+const continuableDescriptor = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  mode: 'continuable',
+  version: 1,
+  label: 'private subagent label',
+  provider: 'private provider',
+  agentModel: 'private model',
+  agentProvider: 'private agent provider',
+  agentReasoningEffort: 'private reasoning effort',
+  persona: 'private persona',
+  toolFilter: { allow: ['private allowed tool'], deny: ['private denied tool'] },
+  ...overrides,
+})
+
+const oneShotDescriptor = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  mode: 'one-shot',
+  version: 1,
+  provider: 'private one-shot provider',
+  label: 'private one-shot label',
+  ...overrides,
+})
+
+const teamTask = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  version: 2,
+  teamId: 'private task team id',
+  task: {
+    id: 'private task id',
+    revision: 4,
+    subject: 'private task subject',
+    description: 'private task description',
+    status: 'in_progress',
+    ownerId: 'private owner id',
+    ownerName: 'private owner name',
+    blockedBy: ['private blocker id'],
+    writeScopes: ['private write scope'],
+  },
+  ...overrides,
+})
+
 test('DSH team markers recognize exact v2 roster/mailbox shapes and discard payload values', () => {
   const projection = projectDshKnownMarkers([
     row('team/member', 0, member()),
@@ -166,6 +242,10 @@ test('invalid source ordering or malformed JSON disables all team projections', 
       'compaction/end',
       'session/end-seed',
       'session-log-deepseek/delivery-accepted',
+      'compaction/prune',
+      'goal/change',
+      'subagent/descriptor',
+      'team/task',
     ],
   })
   assert.deepEqual(projectDshKnownMarkers([
@@ -181,6 +261,10 @@ test('invalid source ordering or malformed JSON disables all team projections', 
       'compaction/end',
       'session/end-seed',
       'session-log-deepseek/delivery-accepted',
+      'compaction/prune',
+      'goal/change',
+      'subagent/descriptor',
+      'team/task',
     ],
   })
 })
@@ -269,4 +353,114 @@ test('schema marker projection preserves strict integer event time validation', 
     markers: [{ seq: 1, type: 'team/member' }],
     rejectedTypes: ['compaction/start'],
   })
+})
+
+test('audited DSH prune, goal, descriptor, and task variants project only native type and seq', () => {
+  const projection = projectDshKnownMarkers([
+    surfaceAppend('system/message', 0),
+    surfaceAppend('developer/message', 1),
+    surfaceAppend('tool/result', 2),
+    surfaceReplace('system/message', 3, 0, 1, [0, 1]),
+    row('compaction/prune', 4, prune({ shadowedRange: { start: 2, end: 2 }, shadowedSeqs: [2] })),
+    surfaceReplace('tool/result', 5, 2, 2, [2]),
+    row('goal/change', 6, goalSnapshotChange()),
+    row('goal/change', 7, goalSnapshotChange({
+      operation: 'edit',
+      goal: {
+        id: 'private-edited-goal-id',
+        revision: 3,
+        objective: 'private edited objective',
+        phase: 'active',
+        maxGoalRounds: 10,
+      },
+    })),
+    row('goal/change', 8, goalClearChange()),
+    row('subagent/descriptor', 9, continuableDescriptor()),
+    row('subagent/descriptor', 10, continuableDescriptor({ toolFilter: { deny: [] } })),
+    row('subagent/descriptor', 11, oneShotDescriptor()),
+    row('subagent/descriptor', 12, oneShotDescriptor({ label: undefined })),
+    row('team/task', 13, teamTask()),
+    row('team/task', 14, teamTask({
+      task: {
+        id: 'private unowned task', revision: 5, subject: 'private subject', description: 'private description',
+        status: 'pending', blockedBy: [], writeScopes: [],
+      },
+    })),
+  ])
+  assert.deepEqual(projection, {
+    markers: [
+      { seq: 4, type: 'compaction/prune' },
+      { seq: 6, type: 'goal/change' },
+      { seq: 7, type: 'goal/change' },
+      { seq: 8, type: 'goal/change' },
+      { seq: 9, type: 'subagent/descriptor' },
+      { seq: 10, type: 'subagent/descriptor' },
+      { seq: 11, type: 'subagent/descriptor' },
+      { seq: 12, type: 'subagent/descriptor' },
+      { seq: 13, type: 'team/task' },
+      { seq: 14, type: 'team/task' },
+    ],
+    rejectedTypes: [],
+  })
+  const output = JSON.stringify(projection)
+  for (const privateValue of [
+    'private-goal-id', 'private objective text', 'private-code', 'private blocked reason',
+    'private-cleared-goal-id', 'private subagent label', 'private model', 'private allowed tool',
+    'private one-shot provider', 'private task team id', 'private task description', 'private owner name',
+    'private write scope', '321',
+  ]) assert.equal(output.includes(privateValue), false)
+})
+
+test('malformed audited DSH event variants reject all markers of their type only', () => {
+  const badGoal = goalSnapshotChange({
+    goal: {
+      id: 'private-id', revision: 1, objective: 'private text', phase: 'blocked', maxGoalRounds: 3,
+      blockedReason: { code: 'private-code', message: 'private reason', extra: true },
+    },
+  })
+  const badContinuable = continuableDescriptor({ toolFilter: { allow: ['read'], deny: [3] } })
+  const badOneShot = oneShotDescriptor({ unexpected: 'private extra' })
+  const badTask = teamTask({
+    task: {
+      id: 'private task', revision: 1, subject: 'private subject', description: 'private description',
+      status: 'in_progress', ownerId: null, blockedBy: [], writeScopes: [],
+    },
+  })
+  const projection = projectDshKnownMarkers([
+    surfaceAppend('tool/result', 0),
+    row('compaction/prune', 1, { shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [0], shadowedTokenCount: 3 }),
+    surfaceReplace('tool/result', 2, 0, 0, [0]),
+    surfaceAppend('tool/result', 3),
+    row('compaction/prune', 4, { shadowedRange: { start: 3, end: 3 }, shadowedSeqs: [3], shadowedTokenCount: 1 }),
+    surfaceReplace('tool/result', 5, 2, 2, [2]),
+    row('goal/change', 6, goalSnapshotChange()),
+    row('goal/change', 7, badGoal),
+    row('subagent/descriptor', 8, continuableDescriptor()),
+    row('subagent/descriptor', 9, badContinuable),
+    row('subagent/descriptor', 10, oneShotDescriptor()),
+    row('subagent/descriptor', 11, badOneShot),
+    row('team/task', 12, teamTask()),
+    row('team/task', 13, badTask),
+    row('team/message/delivered', 14, delivered()),
+  ])
+  assert.deepEqual(projection, {
+    markers: [{ seq: 14, type: 'team/message/delivered' }],
+    rejectedTypes: ['compaction/prune', 'goal/change', 'subagent/descriptor', 'team/task'],
+  })
+})
+
+test('prune SessionSeq fields reject negative and fractional positions', () => {
+  for (const data of [
+    { shadowedRange: { start: 0.5, end: 0 }, shadowedSeqs: [0], shadowedTokenCount: 2 },
+    { shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [-1], shadowedTokenCount: 2 },
+  ]) {
+    assert.deepEqual(projectDshKnownMarkers([
+      surfaceAppend('system/message', 0),
+      row('compaction/prune', 1, data),
+      surfaceReplace('tool/result', 2, 0, 0, [0]),
+    ]), {
+      markers: [],
+      rejectedTypes: ['compaction/prune'],
+    })
+  }
 })
