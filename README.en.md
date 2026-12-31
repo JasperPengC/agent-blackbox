@@ -117,7 +117,7 @@ In DSH sessions, the **Retries** tab shows scheduled, started, and subsequent-ac
 
 The reliability page groups repeated tool failures, unknown results, and DSH retry record issues across local sessions, with scan coverage shown alongside them. Each pattern links back to its source-session evidence.
 
-“Not read” does not mean “did not happen.” Tail reads, truncated content, and decoding issues in large sessions affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. A schema-validated `model/selection` records only a route choice for the next step, not a request or activity; provider/model values are omitted from the projection. Later model activity also does not mean the overall task succeeded.
+“Not read” does not mean “did not happen.” Tail reads, truncated content, decoding issues, and DSH sources that cannot be read from byte zero through a stable EOF affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. A schema-validated `model/selection` records only a route choice for the next step, not a request or activity; provider/model values are omitted from the projection. Approval and image-offload events are projected only after relationship checks on a stable complete source. Deprecated DSH team roster/mailbox records retain only a redacted type and native seq; no delivery is inferred. Other unknown raw events remain in opaque coverage. Later model activity also does not mean the overall task succeeded.
 
 If a pattern does not occur in real sessions, that is not treated as proof that it was verified or fixed. Candidate acceptance records separate real-world coverage from fixed regression fixtures.
 
@@ -140,7 +140,7 @@ blackbox reliability compare --before <before.json> --after <after.json> --same-
 
 A comparison reports count changes; it does not infer causes or automatically claim a fix. Anonymous snapshots do not contain session references, so the tool cannot verify that both snapshots cover the same sessions. Confirm this before comparing with `--same-session-set` (or check the matching box in the UI). `--fail-on-increase` exits with code 1 when coverage is complete and the session set has been confirmed, and code 2 when coverage is incomparable or the session set is unconfirmed.
 
-Snapshot schemas must also be compatible. The current comparator rejects older schema v1 snapshots; after upgrading, export a baseline and candidate with the same schema. Session-set confirmation cannot bypass schema or coverage gates.
+Snapshot schemas must also be compatible. The current comparator uses schema v3 and rejects older schema v1/v2 snapshots; after upgrading, export a baseline and candidate with the same schema. Session-set confirmation cannot bypass schema or coverage gates.
 
 ## Supported sources
 

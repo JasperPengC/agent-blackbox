@@ -15,6 +15,9 @@ const COHORT_SIZE = 15
 const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const CANDIDATE_SOURCE_PATHS = [
   'src/adapters/dsh.ts',
+  'src/adapters/dsh-context.ts',
+  'src/adapters/dsh-known-markers.ts',
+  'src/live.ts',
   'src/reliability.ts',
   'src/schema.ts',
   'src/reliability-command.ts',
@@ -22,6 +25,8 @@ const CANDIDATE_SOURCE_PATHS = [
   'src/session-source.ts',
   'src/sources.ts',
   'web/reliability-comparison.js',
+  'web/reliability-comparison.d.ts',
+  'web/reliability-view.js',
 ]
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'blackbox-cross-version-'))
 process.on('exit', () => {
@@ -71,8 +76,17 @@ function retryEvent(seq: number, phase: 'scheduled' | 'started', sourceSeq: numb
 function sourceState(sessions: Array<{ file: string }>) {
   return sessions.map(({ file }) => {
     const stat = statSync(file)
-    return { file, size: stat.size, mtimeMs: stat.mtimeMs }
+    return { file, size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs, dev: stat.dev, ino: stat.ino }
   }).sort((a, b) => a.file.localeCompare(b.file))
+}
+
+function sourceIntegrityIssues(sessions: any[], full: boolean): number {
+  let issues = 0
+  for (const session of sessions) {
+    if (!full && session.size > FULL_LOAD_LIMIT) continue
+    if (decodeSessionWithDiagnostics(session, full, 1).sourceIntegrity?.complete !== true) issues++
+  }
+  return issues
 }
 
 function rawSourceType(event: any): string | undefined {
@@ -120,6 +134,7 @@ function scanFullReliability(
     opaqueRawEvents: 0,
     truncatedEvents: 0,
     decoderIssues: 0,
+    sourceIntegrityIssues: 0,
     warnings: [] as string[],
   }
   const aggregate = new Map<string, {
@@ -144,11 +159,18 @@ function scanFullReliability(
     truncatedDeveloperMessage: number[]
     rawModelSelection: number[]
     projectedModelSelection: number[]
+    rawApproval: number[]
+    projectedApproval: number[]
+    rawImageOffload: number[]
+    projectedImageOffload: number[]
+    rawTeamMarker: number[]
+    projectedTeamMarker: number[]
   }>()
 
   for (const session of sessions) {
     try {
       const decoded = decode(session, true, 1)
+      const integrity = decoded.sourceIntegrity ?? decodeSessionWithDiagnostics(session, true, 1).sourceIntegrity
       const sequenceAudit = {
         rawCompactionSummary: [] as number[],
         projectedCompactionSummary: [] as number[],
@@ -157,6 +179,12 @@ function scanFullReliability(
         truncatedDeveloperMessage: [] as number[],
         rawModelSelection: [] as number[],
         projectedModelSelection: [] as number[],
+        rawApproval: [] as number[],
+        projectedApproval: [] as number[],
+        rawImageOffload: [] as number[],
+        projectedImageOffload: [] as number[],
+        rawTeamMarker: [] as number[],
+        projectedTeamMarker: [] as number[],
       }
       coverage.scanned++
       coverage.full++
@@ -164,6 +192,7 @@ function scanFullReliability(
       coverage.opaqueRawEvents += decoded.events.filter((event: any) => isOpaqueRawEvent(event, session.runtime)).length
       coverage.truncatedEvents += decoded.diagnostics.truncatedEvents
       coverage.decoderIssues += decoded.diagnostics.issues.length
+      if (integrity?.complete !== true) coverage.sourceIntegrityIssues++
       projectedCompactionSummaryCalls += decoded.events.filter((event: any) =>
         event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary',
       ).length
@@ -180,21 +209,29 @@ function scanFullReliability(
           continue
         }
         if (event.kind !== 'raw') continue
-        if (event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection') {
+        if (event.data['stream'] === 'dsh-schema-projected') {
           const projectedSeq = event.data?.source?.seq
-          if (Number.isSafeInteger(projectedSeq) && projectedSeq >= 0) sequenceAudit.projectedModelSelection.push(projectedSeq)
-          continue
+          if (Number.isSafeInteger(projectedSeq) && projectedSeq >= 0) {
+            if (event.data['line'] === 'model/selection') sequenceAudit.projectedModelSelection.push(projectedSeq)
+            if (event.data['line'] === 'approval/asked' || event.data['line'] === 'approval/decided') sequenceAudit.projectedApproval.push(projectedSeq)
+            if (event.data['line'] === 'image/offload') sequenceAudit.projectedImageOffload.push(projectedSeq)
+            if (event.data['line'] === 'team/member' || event.data['line'] === 'team/message/queued' || event.data['line'] === 'team/message/delivered') sequenceAudit.projectedTeamMarker.push(projectedSeq)
+          }
+          if (['model/selection', 'approval/asked', 'approval/decided', 'image/offload', 'team/member', 'team/message/queued', 'team/message/delivered'].includes(String(event.data['line']))) continue
         }
         const type = rawSourceType(event)
         const seq = rawSourceSeq(event)
+        if ((type === 'approval/asked' || type === 'approval/decided') && seq !== undefined) sequenceAudit.rawApproval.push(seq)
+        if (type === 'image/offload' && seq !== undefined) sequenceAudit.rawImageOffload.push(seq)
+        if ((type === 'team/member' || type === 'team/message/queued' || type === 'team/message/delivered') && seq !== undefined) sequenceAudit.rawTeamMarker.push(seq)
+        if (type === 'model/selection' && seq !== undefined) {
+          sequenceAudit.rawModelSelection.push(seq)
+          rawModelSelectionEvents++
+        }
         if (type === 'compaction/summary' && seq !== undefined) sequenceAudit.rawCompactionSummary.push(seq)
         if (type === 'developer/message' && seq !== undefined) {
           sequenceAudit.rawDeveloperMessage.push(seq)
           if (event.data['truncated'] === true) sequenceAudit.truncatedDeveloperMessage.push(seq)
-        }
-        if (type === 'model/selection' && seq !== undefined) {
-          sequenceAudit.rawModelSelection.push(seq)
-          rawModelSelectionEvents++
         }
         if (event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'developer/message') {
           const projectedSeq = event.data?.source?.seq
@@ -238,6 +275,7 @@ function scanFullReliability(
   if (coverage.opaqueRawEvents > 0) coverage.warnings.push('opaque_raw_events_present')
   if (coverage.truncatedEvents > 0) coverage.warnings.push('truncated_events_present')
   if (coverage.decoderIssues > 0) coverage.warnings.push('decoder_issues_present')
+  if (coverage.sourceIntegrityIssues > 0) coverage.warnings.push('source_integrity_incomplete')
 
   const patterns = [...aggregate.values()].map(({ pattern, occurrenceCount, sessionCount, evidence }) => ({
     ...pattern,
@@ -346,7 +384,7 @@ const candidateReport = (await import('../src/reliability.ts')).scanReliability(
 const baselineV1 = baselineSnapshots.toReliabilitySnapshot(baselineReport)
 const candidateV2 = toReliabilitySnapshot(candidateReport)
 assert.equal(baselineV1.schemaVersion, 1)
-assert.equal(candidateV2.schemaVersion, 2)
+assert.equal(candidateV2.schemaVersion, 3)
 assert.equal(baselineV1.coverage.discovered, COHORT_SIZE)
 assert.equal(candidateV2.coverage.discovered, COHORT_SIZE)
 assert.equal(baselineV1.coverage.full, COHORT_SIZE)
@@ -362,6 +400,10 @@ let oldTruncatedDeveloperMessageEvents = 0
 let candidateProjectedCompactionEvents = 0
 let candidateProjectedDeveloperMessages = 0
 let candidateProjectedModelSelections = 0
+let candidateProjectedApprovalRows = 0
+let candidateProjectedImageRows = 0
+let candidateProjectedTeamRows = 0
+let cohortSourceIntegrityIssues = 0
 for (const session of baselineDiscovered) {
   const decoded = baselineDecoder.decodeSessionWithDiagnostics(session, false, 1)
   oldRawEvents += decoded.diagnostics.rawEvents
@@ -374,6 +416,7 @@ for (const session of baselineDiscovered) {
   assert.equal(decoded.diagnostics.issues.length, 0)
 
   const current = decodeSessionWithDiagnostics(session, false, 1)
+  if (current.sourceIntegrity?.complete !== true) cohortSourceIntegrityIssues++
   candidateProjectedCompactionEvents += current.events.filter((event: any) =>
     event.kind === 'llm.activity' && event.data?.source?.type === 'compaction/summary',
   ).length
@@ -383,6 +426,15 @@ for (const session of baselineDiscovered) {
   candidateProjectedModelSelections += current.events.filter((event: any) =>
     event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection',
   ).length
+  candidateProjectedApprovalRows += current.events.filter((event: any) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && (event.data['line'] === 'approval/asked' || event.data['line'] === 'approval/decided'),
+  ).length
+  candidateProjectedImageRows += current.events.filter((event: any) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'image/offload',
+  ).length
+  candidateProjectedTeamRows += current.events.filter((event: any) =>
+    event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && ['team/member', 'team/message/queued', 'team/message/delivered'].includes(String(event.data['line'])),
+  ).length
   assert.equal(current.diagnostics.truncatedEvents, 0)
   assert.equal(current.diagnostics.issues.length, 0)
 }
@@ -391,7 +443,7 @@ assert.equal(oldDeveloperMessageEvents, candidateProjectedDeveloperMessages)
 assert.equal(oldModelSelectionEvents, candidateProjectedModelSelections)
 assert.equal(oldRawEvents, baselineV1.coverage.rawEvents)
 assert.equal(oldRawEvents - oldCompactionSummaryEvents, candidateV2.coverage.rawEvents)
-assert.equal(oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents, 0)
+assert.equal(oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents - candidateProjectedApprovalRows - candidateProjectedImageRows - candidateProjectedTeamRows, 0)
 assert.equal(oldTruncatedCompactionSummaryEvents + oldTruncatedDeveloperMessageEvents, baselineV1.coverage.truncatedEvents)
 assert.equal(baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents, candidateV2.coverage.truncatedEvents)
 assert.equal(candidateV2.coverage.opaqueRawEvents, 0)
@@ -401,18 +453,19 @@ assert.equal(candidateV2.coverage.opaqueRawEvents, 0)
 const directComparison = compareReliabilitySnapshots(baselineV1, candidateV2, { sameSessionSet: true })
 assert.ok(directComparison.warnings.includes('invalid_before_snapshot'))
 const baselineV2 = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   patterns: baselineV1.patterns,
   coverage: {
     ...baselineV1.coverage,
     rawEvents: oldRawEvents - oldCompactionSummaryEvents,
-    opaqueRawEvents: oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents,
+    opaqueRawEvents: oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents - candidateProjectedApprovalRows - candidateProjectedImageRows - candidateProjectedTeamRows,
     truncatedEvents: baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents,
+    sourceIntegrityIssues: cohortSourceIntegrityIssues,
     warnings: baselineV1.coverage.warnings.flatMap((warning: string) => {
-      if (warning === 'raw_events_present') return oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents === 0 ? [] : ['opaque_raw_events_present']
+      if (warning === 'raw_events_present') return oldOpaqueRawEvents - oldCompactionSummaryEvents - oldDeveloperMessageEvents - oldModelSelectionEvents - candidateProjectedApprovalRows - candidateProjectedImageRows - candidateProjectedTeamRows === 0 ? [] : ['opaque_raw_events_present']
       if (warning === 'truncated_events_present') return baselineV1.coverage.truncatedEvents - oldTruncatedCompactionSummaryEvents - oldTruncatedDeveloperMessageEvents === 0 ? [] : ['truncated_events_present']
       return [warning]
-    }).sort(),
+    }).concat(cohortSourceIntegrityIssues > 0 ? ['source_integrity_incomplete'] : []).sort(),
   },
 }
 const comparison = compareReliabilitySnapshots(baselineV2, candidateV2, { sameSessionSet: true })
@@ -432,6 +485,7 @@ assert.equal(candidateFullV2.coverage.discovered, candidateAllSessions.length)
 assert.equal(baselineFullV1.coverage.discovered, candidateFullV2.coverage.discovered)
 let fullOldRawEvents = 0
 let fullOldOpaqueRawEvents = 0
+const defaultSourceIntegrityIssues = sourceIntegrityIssues(baselineAllSessions, false)
 for (const session of baselineAllSessions) {
   const decoded = baselineDecoder.decodeSessionWithDiagnostics(session, false, 1)
   fullOldRawEvents += decoded.diagnostics.rawEvents
@@ -439,15 +493,16 @@ for (const session of baselineAllSessions) {
 }
 assert.equal(fullOldRawEvents, baselineFullV1.coverage.rawEvents)
 const baselineFullV2 = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   patterns: baselineFullV1.patterns,
   coverage: {
     ...baselineFullV1.coverage,
     opaqueRawEvents: fullOldOpaqueRawEvents,
+    sourceIntegrityIssues: defaultSourceIntegrityIssues,
     warnings: baselineFullV1.coverage.warnings.flatMap((warning: string) => {
       if (warning !== 'raw_events_present') return [warning]
       return fullOldOpaqueRawEvents === 0 ? [] : ['opaque_raw_events_present']
-    }),
+    }).concat(defaultSourceIntegrityIssues > 0 ? ['source_integrity_incomplete'] : []).sort(),
   },
 }
 const fullDiagnosticComparison = compareReliabilitySnapshots(baselineFullV2, candidateFullV2, { sameSessionSet: true })
@@ -474,6 +529,15 @@ let candidateDeveloperRawSeqCount = 0
 let baselineModelSelectionSeqCount = 0
 let candidateModelSelectionProjectionSeqCount = 0
 let candidateModelSelectionRawSeqCount = 0
+let baselineApprovalSeqCount = 0
+let candidateApprovalProjectionSeqCount = 0
+let candidateApprovalRawSeqCount = 0
+let baselineImageOffloadSeqCount = 0
+let candidateImageOffloadProjectionSeqCount = 0
+let candidateImageOffloadRawSeqCount = 0
+let baselineTeamMarkerSeqCount = 0
+let candidateTeamMarkerProjectionSeqCount = 0
+let candidateTeamMarkerRawSeqCount = 0
 for (const session of baselineAllSessions) {
   const baselineSequences = baselineDeepScan.schemaSequencesByFile.get(session.file)
   const candidateSequences = candidateDeepScan.schemaSequencesByFile.get(session.file)
@@ -504,6 +568,14 @@ for (const session of baselineAllSessions) {
     sorted(baselineSequences.rawModelSelection),
     'model/selection projection 必须保留同一会话的每个原生 seq 一次',
   )
+  const candidateApprovalSeqs = [...candidateSequences.rawApproval, ...candidateSequences.projectedApproval]
+  assert.equal(new Set(baselineSequences.rawApproval).size, baselineSequences.rawApproval.length)
+  assert.equal(new Set(candidateApprovalSeqs).size, candidateApprovalSeqs.length)
+  assert.deepEqual(sorted(candidateApprovalSeqs), sorted(baselineSequences.rawApproval), 'approval projection 必须保留每条 asked/decided 原生 seq 一次')
+  const candidateImageOffloadSeqs = [...candidateSequences.rawImageOffload, ...candidateSequences.projectedImageOffload]
+  assert.equal(new Set(baselineSequences.rawImageOffload).size, baselineSequences.rawImageOffload.length)
+  assert.equal(new Set(candidateImageOffloadSeqs).size, candidateImageOffloadSeqs.length)
+  assert.deepEqual(sorted(candidateImageOffloadSeqs), sorted(baselineSequences.rawImageOffload), 'image/offload projection 必须保留每条原生 seq 一次')
   baselineCompactionSeqCount += baselineSequences.rawCompactionSummary.length
   baselineDeveloperSeqCount += baselineSequences.rawDeveloperMessage.length
   baselineModelSelectionSeqCount += baselineSequences.rawModelSelection.length
@@ -512,6 +584,19 @@ for (const session of baselineAllSessions) {
   candidateDeveloperRawSeqCount += candidateSequences.rawDeveloperMessage.length
   candidateModelSelectionProjectionSeqCount += candidateSequences.projectedModelSelection.length
   candidateModelSelectionRawSeqCount += candidateSequences.rawModelSelection.length
+  baselineApprovalSeqCount += baselineSequences.rawApproval.length
+  candidateApprovalProjectionSeqCount += candidateSequences.projectedApproval.length
+  candidateApprovalRawSeqCount += candidateSequences.rawApproval.length
+  baselineImageOffloadSeqCount += baselineSequences.rawImageOffload.length
+  candidateImageOffloadProjectionSeqCount += candidateSequences.projectedImageOffload.length
+  candidateImageOffloadRawSeqCount += candidateSequences.rawImageOffload.length
+  const candidateTeamSeqs = [...candidateSequences.rawTeamMarker, ...candidateSequences.projectedTeamMarker]
+  assert.equal(new Set(baselineSequences.rawTeamMarker).size, baselineSequences.rawTeamMarker.length)
+  assert.equal(new Set(candidateTeamSeqs).size, candidateTeamSeqs.length)
+  assert.deepEqual(sorted(candidateTeamSeqs), sorted(baselineSequences.rawTeamMarker), 'team marker projection 必须保留每条原生 seq 一次')
+  baselineTeamMarkerSeqCount += baselineSequences.rawTeamMarker.length
+  candidateTeamMarkerProjectionSeqCount += candidateSequences.projectedTeamMarker.length
+  candidateTeamMarkerRawSeqCount += candidateSequences.rawTeamMarker.length
 }
 assert.ok(projectedCompactionCalls > 0)
 assert.equal(baselineCompactionSeqCount, baselineDeepScan.rawCompactionSummaryEvents)
@@ -522,24 +607,31 @@ assert.equal(candidateDeveloperRawSeqCount + candidateDeveloperProjectionSeqCoun
 assert.equal(baselineModelSelectionSeqCount, baselineDeepScan.rawModelSelectionEvents)
 assert.equal(candidateModelSelectionProjectionSeqCount, projectedModelSelections)
 assert.equal(candidateModelSelectionRawSeqCount + candidateModelSelectionProjectionSeqCount, baselineModelSelectionSeqCount)
+assert.equal(candidateApprovalRawSeqCount + candidateApprovalProjectionSeqCount, baselineApprovalSeqCount)
+assert.equal(candidateImageOffloadRawSeqCount + candidateImageOffloadProjectionSeqCount, baselineImageOffloadSeqCount)
+assert.equal(candidateTeamMarkerRawSeqCount + candidateTeamMarkerProjectionSeqCount, baselineTeamMarkerSeqCount)
+const projectedApprovalRows = [...candidateDeepScan.schemaSequencesByFile.values()].reduce((sum, sequence) => sum + sequence.projectedApproval.length, 0)
+const projectedImageRows = [...candidateDeepScan.schemaSequencesByFile.values()].reduce((sum, sequence) => sum + sequence.projectedImageOffload.length, 0)
+const projectedTeamRows = [...candidateDeepScan.schemaSequencesByFile.values()].reduce((sum, sequence) => sum + sequence.projectedTeamMarker.length, 0)
 assert.ok(baselineDeepScan.report.coverage.rawEvents >= projectedCompactionCalls)
-assert.ok(baselineDeepScan.report.coverage.opaqueRawEvents >= projectedCompactionCalls + projectedDeveloperMessages + projectedModelSelections)
+assert.ok(baselineDeepScan.report.coverage.opaqueRawEvents >= projectedCompactionCalls + projectedDeveloperMessages + projectedModelSelections + projectedApprovalRows + projectedImageRows + projectedTeamRows)
 assert.ok(baselineDeepScan.report.coverage.truncatedEvents >= baselineDeepScan.truncatedCompactionSummaryEvents + baselineDeepScan.truncatedDeveloperMessageEvents)
 assert.equal(matchedProjectedDeveloperTruncations, baselineDeepScan.truncatedDeveloperMessageEvents)
 const normalizedBaselineDeepCoverage = {
   ...baselineDeepV1.coverage,
   rawEvents: baselineDeepV1.coverage.rawEvents - projectedCompactionCalls,
-  opaqueRawEvents: baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections,
+  opaqueRawEvents: baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections - projectedApprovalRows - projectedImageRows - projectedTeamRows,
   truncatedEvents: baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations,
+  sourceIntegrityIssues: baselineDeepScan.report.coverage.sourceIntegrityIssues,
   // Translate only raw/truncated warning categories whose counts changed under the
   // verified projections. Preserve every other baseline warning from the scan.
   warnings: [
     ...baselineDeepScan.report.coverage.warnings.filter((warning: string) => warning !== 'opaque_raw_events_present' && warning !== 'truncated_events_present'),
-    ...(baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections > 0 ? ['opaque_raw_events_present'] : []),
+    ...(baselineDeepScan.report.coverage.opaqueRawEvents - projectedCompactionCalls - projectedDeveloperMessages - projectedModelSelections - projectedApprovalRows - projectedImageRows - projectedTeamRows > 0 ? ['opaque_raw_events_present'] : []),
     ...(baselineDeepScan.report.coverage.truncatedEvents - baselineDeepScan.truncatedCompactionSummaryEvents - matchedProjectedDeveloperTruncations > 0 ? ['truncated_events_present'] : []),
   ].sort(),
 }
-const baselineDeepV2 = { schemaVersion: 2, patterns: baselineDeepV1.patterns, coverage: normalizedBaselineDeepCoverage }
+const baselineDeepV2 = { schemaVersion: 3, patterns: baselineDeepV1.patterns, coverage: normalizedBaselineDeepCoverage }
 assert.equal(baselineDeepV2.coverage.full, baselineAllSessions.length)
 assert.equal(baselineDeepV2.coverage.tail, 0)
 assert.equal(candidateDeepV2.coverage.full, candidateAllSessions.length)
@@ -566,7 +658,7 @@ process.stdout.write(JSON.stringify({
   },
   schema: {
     directV1ToV2: { comparable: directComparison.comparable, warnings: directComparison.warnings },
-    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction, developer/message, and model/selection projections are normalized',
+    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction, developer/message, model/selection, approval, image/offload, and team-marker projections are normalized',
   },
   syntheticBoundaryRegression: {
     scenario: 'scheduled + started + allowlisted dsh-internal raw + EOF before agent activity',
@@ -592,6 +684,7 @@ process.stdout.write(JSON.stringify({
       rawEvents: fullOldRawEvents,
       auditedOpaqueRawEvents: fullOldOpaqueRawEvents,
       truncatedEvents: baselineFullV1.coverage.truncatedEvents,
+      sourceIntegrityIssues: defaultSourceIntegrityIssues,
     },
     candidateCoverage: {
       full: candidateFullV2.coverage.full,
@@ -599,6 +692,7 @@ process.stdout.write(JSON.stringify({
       rawEvents: candidateFullV2.coverage.rawEvents,
       opaqueRawEvents: candidateFullV2.coverage.opaqueRawEvents,
       truncatedEvents: candidateFullV2.coverage.truncatedEvents,
+      sourceIntegrityIssues: candidateFullV2.coverage.sourceIntegrityIssues,
     },
     comparable: fullDiagnosticComparison.comparable,
     warnings: fullDiagnosticComparison.warnings,
@@ -618,6 +712,9 @@ process.stdout.write(JSON.stringify({
     validatedCompactionSummaryCallsProjected: projectedCompactionCalls,
     validatedDeveloperMessageMetadataProjected: projectedDeveloperMessages,
     validatedModelSelectionMetadataProjected: projectedModelSelections,
+    validatedApprovalRowsProjected: projectedApprovalRows,
+    validatedImageOffloadRowsProjected: projectedImageRows,
+    validatedTeamMarkerRowsProjected: projectedTeamRows,
     matchedBaselineDeveloperMessageRaw: baselineDeepScan.rawDeveloperMessageEvents,
     removedBaselineDeveloperMessageTruncations: matchedProjectedDeveloperTruncations,
     comparable: fullReadComparison.comparable,

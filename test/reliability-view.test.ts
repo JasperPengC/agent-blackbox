@@ -30,6 +30,7 @@ test('可靠性状态区分 loading、无会话、不可读、空模式与结果
   assert.equal(pageState({ coverage, patterns: [pattern('p', 'dsh', 'tool_failure', 1)] }, false).kind, 'results')
   assert.match(coverageMessage(coverage), /未覆盖部分不能当作零问题/)
   assert.match(coverageMessage(coverage), /raw 事件 4（未识别 1）/)
+  assert.match(coverageMessage({ ...coverage, sourceIntegrityIssues: 1 }), /源文件完整性异常 1/)
 })
 
 test('证据链接精确保留 seq；HTML 文本和 href 都转义', () => {

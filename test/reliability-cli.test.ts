@@ -15,7 +15,7 @@ function run(args: string[]) {
 }
 function fixture(name: string, count = 1, extraCoverage: Record<string, unknown> = {}) {
   const file = join(root, `${name}.json`)
-  writeFileSync(file, JSON.stringify({ schemaVersion: 2, patterns: [{ fingerprint: 'rp-00000000000000000000000000000001', runtime: 'claude-code', kind: 'tool_failure', dimensions: { tool: 'bash' }, occurrenceCount: count, sessionCount: 1, repeated: false }], coverage: { discovered: 1, scanned: 1, skipped: 0, partial: 0, unscanned: 0, full: 1, tail: 0, rawEvents: 0, opaqueRawEvents: 0, truncatedEvents: 0, decoderIssues: 0, warnings: [], ...extraCoverage } }))
+  writeFileSync(file, JSON.stringify({ schemaVersion: 3, patterns: [{ fingerprint: 'rp-00000000000000000000000000000001', runtime: 'claude-code', kind: 'tool_failure', dimensions: { tool: 'bash' }, occurrenceCount: count, sessionCount: 1, repeated: false }], coverage: { discovered: 1, scanned: 1, skipped: 0, partial: 0, unscanned: 0, full: 1, tail: 0, rawEvents: 0, opaqueRawEvents: 0, truncatedEvents: 0, decoderIssues: 0, sourceIntegrityIssues: 0, warnings: [], ...extraCoverage } }))
   return file
 }
 
@@ -31,7 +31,7 @@ test('reliability snapshot 扫描真实fixture并新建0600匿名文件，禁止
   assert.equal(result.status, 0, result.stderr)
   const text = readFileSync(out, 'utf8')
   const parsed = JSON.parse(text)
-  assert.equal(parsed.schemaVersion, 2)
+  assert.equal(parsed.schemaVersion, 3)
   assert.equal(parsed.patterns[0]?.occurrenceCount, 1)
   assert.equal(parsed.patterns[0]?.runtime, 'claude-code')
   assert.doesNotMatch(text, /SECRET|private-project|sessionId|evidence|timestamp/)

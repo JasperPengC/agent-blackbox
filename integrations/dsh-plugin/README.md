@@ -50,10 +50,12 @@ npm run plugin:install     # 幂等，会先备份 profile
 
 所有数据都在本机：插件只读本地会话文件，无网络请求、无遥测。
 
+可靠性页会明确显示未读尾部、解码问题和未知 raw coverage。审批与 image offload 只有在稳定完整源上通过关联校验才会投影；已废弃的 DSH team roster/mailbox 记录仅保留脱敏类型与原生 seq，不保留成员或消息正文，也不推断送达。其余未知事件继续作为 opaque coverage 计入，不会被显示为“没有问题”。
+
 ## 要求
 
 - DSH runtime `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3` 或 `0.4.0-rc.2`（与包清单一致）
-- DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在 DSH 桌面宿主实测；截至 2026-12-30，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`（尚未纳入本插件的精确验收范围）。Node `24.22.3` 下，隔离官方 Web profile 成功安装本地插件 tarball；未认证路由返回 401、token exchange 返回 303，认证首页和 Blackbox 可靠性路由返回 200。Chromium 中 bundled fixture 的会话指标、工具耗时瀑布、分析区、对比入口和时间轴在 1280×720 可见。隔离 DSH `0.4.0-rc.2` 桌面宿主中，DSH runtime 写入的 retry-positive 会话实际显示 1/1 retry 卡片，宿主明暗主题切换后插件同步变化；另一个含 4 次工具调用的合成演示会话显示非空瀑布和时间轴。动态本机 Codex 会话在约 526 CSS px 下仍显示非空工具瀑布和时间线，页面无横向溢出；该样本持续变化，不是受控 fixture。生产日志目前没有真实 retry-positive 样本。
+- DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在 DSH 桌面宿主实测；截至 2026-12-31，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`。alpha 包中的 approval outcome 与 image-offload projection schema 和 RC2 对应官方包逐字节一致；本地 adapter 正反用例覆盖这些 schema，但 alpha 桌面宿主未纳入本轮验收范围。Node `24.22.3` 下，隔离官方 Web profile 成功安装本地插件 tarball；未认证路由返回 401、token exchange 返回 303，认证首页和 Blackbox 可靠性路由返回 200。Chromium 中 bundled fixture 的会话指标、工具耗时瀑布、分析区、对比入口和时间轴在 1280×720 可见。隔离 DSH `0.4.0-rc.2` 桌面宿主中，DSH runtime 写入的 retry-positive 会话实际显示 1/1 retry 卡片，宿主明暗主题切换后插件同步变化；另一个含 4 次工具调用的合成演示会话显示非空瀑布和时间轴。动态本机 Codex 会话在约 526 CSS px 下仍显示非空工具瀑布和时间线，页面无横向溢出；该样本持续变化，不是受控 fixture。生产日志目前没有真实 retry-positive 样本。
 - 插件自身要求 Node.js `>=22.19`；DSH `0.4.0-rc.2` 宿主另要求 `^24.22.3 || >=26.13.1`
 
 ## 已知限制

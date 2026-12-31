@@ -67,6 +67,7 @@ let projectedCompactionSummaryCallsFull = 0
 let projectedCompactionSummaryCallsTail = 0
 let projectedDeveloperMessageEvents = 0
 let projectedModelSelectionEvents = 0
+const projectedSchemaMarkers = new Map<string, number>()
 
 for (const session of sessions) {
   const decoded = decodeSessionWithDiagnostics(session, fullRead, 1)
@@ -86,6 +87,10 @@ for (const session of sessions) {
   projectedModelSelectionEvents += decoded.events.filter((event) =>
     event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && event.data['line'] === 'model/selection',
   ).length
+  for (const event of decoded.events) {
+    if (event.kind !== 'raw' || event.data['stream'] !== 'dsh-schema-projected' || typeof event.data['line'] !== 'string') continue
+    projectedSchemaMarkers.set(event.data['line'], (projectedSchemaMarkers.get(event.data['line']) ?? 0) + 1)
+  }
 
   const opaque = decoded.events.filter((event) => isOpaqueRawEvent(event, 'dsh'))
   opaqueRawEvents += opaque.length
@@ -140,6 +145,7 @@ process.stdout.write(JSON.stringify({
     projectedCompactionSummaryCalls,
     projectedDeveloperMessageEvents,
     projectedModelSelectionEvents,
+    projectedSchemaMarkersByType: Object.fromEntries([...projectedSchemaMarkers].sort(([a], [b]) => a.localeCompare(b))),
     projectedCompactionSummaryCallsByCoverage: {
       full: projectedCompactionSummaryCallsFull,
       tail: projectedCompactionSummaryCallsTail,

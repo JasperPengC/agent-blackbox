@@ -56,6 +56,8 @@ export type ReliabilityCoverage = {
   opaqueRawEvents: number
   truncatedEvents: number
   decoderIssues: number
+  /** DSH full reads that did not consume one stable, clean file from byte zero. */
+  sourceIntegrityIssues: number
   warnings: string[]
 }
 
@@ -281,6 +283,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
     opaqueRawEvents: 0,
     truncatedEvents: 0,
     decoderIssues: 0,
+    sourceIntegrityIssues: 0,
     warnings: [],
   }
 
@@ -303,6 +306,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
       coverage.opaqueRawEvents += decoded.events.filter((event) => isOpaqueRawEvent(event, session.runtime)).length
       coverage.truncatedEvents += decoded.diagnostics.truncatedEvents
       coverage.decoderIssues += decoded.diagnostics.issues.length
+      if (session.runtime === 'dsh' && !partial && decoded.sourceIntegrity?.complete !== true) coverage.sourceIntegrityIssues++
       const input: ReliabilitySessionInput = {
         runtime: session.runtime,
         sessionId: session.sessionId,
@@ -341,6 +345,7 @@ export function scanReliability(options: ReliabilityScanOptions = {}): Reliabili
   if (coverage.opaqueRawEvents > 0) coverage.warnings.push('opaque_raw_events_present')
   if (coverage.truncatedEvents > 0) coverage.warnings.push('truncated_events_present')
   if (coverage.decoderIssues > 0) coverage.warnings.push('decoder_issues_present')
+  if (coverage.sourceIntegrityIssues > 0) coverage.warnings.push('source_integrity_incomplete')
 
   const result = [...aggregate.values()].map((pattern): ReliabilityPattern => ({
     fingerprint: pattern.fingerprint,

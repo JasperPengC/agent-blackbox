@@ -6,9 +6,13 @@
 
 ## Snapshot
 
-可靠性报告可导出 schema v2 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数；明确 allowlist 的 DSH `dsh-internal` 和严格校验器生成的 `dsh-schema-projected` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
+可靠性报告可导出 schema v3 `.blackbox-reliability.json` snapshot，字段只包含 schemaVersion、patterns（稳定 fingerprint、kind、allowlisted dimensions、occurrenceCount、sessionCount、repeated）和 coverage 汇总。coverage 同时报 `rawEvents` 总数与 `opaqueRawEvents` 未识别 raw 数，并以 `sourceIntegrityIssues` 计数 DSH 全量文件无法从字节 0 完整解码至稳定 EOF 的情况；明确 allowlist 的 DSH `dsh-internal` 和严格校验器生成的 `dsh-schema-projected` 标记不计为 opaque，其他 raw 均计为 opaque。snapshot 不含 source file、项目名、session ID、seq、event payload、绝对时间或错误正文。排序按 fingerprint 稳定；同一输入生成逐字节相同的 snapshot。schema v1/v2 不兼容，比较器必须拒绝并要求使用兼容 schema 重新导出；session-set 确认不能覆盖 schema mismatch。
 
-DSH projection 只接受 `@deepseek-ai/dsh@0.4.0-rc.2` 已核对的精确子集：`compaction/summary` 需满足固定 envelope/data/block 形状并声明 `llmStreamCall: true`，投影不保留摘要、输出或调用正文；`developer/message` 仅接收 `tool-registry` source、非空精确 `tool-addition` / `tool-removal` blocks、`surfaceOp: "append"`、没有 `sourceEventSeqs`，且 `headerSeq` 只在存在 tool addition 时出现并早于当前 seq；`model/selection` 仅接受已知 envelope/data 字段、有效原生 seq/time、非空 provider/model 和可选非空 `reasoningEffort`。模型选择投影只保留事件类型与原生 seq，不复制路由值，也不生成 `llm.activity`，因为它只表示下一步选择而非请求事实。三类投影的未知字段和错形状均继续保留为 opaque raw。`replace` 需要完整 ordered surface 上下文，带 source refs 的记录需要证明引用完整性；适配器当前不具备这些上下文，所以仍保留为 opaque raw。该 allowlist 不是 DSH parser 的替代品。
+DSH projection 只接受从官方 `@deepseek-ai/dsh@0.4.0-rc.2` 核对、并与 `0.4.1-alpha.1` 对应子包 schema 对照的精确子集：`compaction/summary` 需满足固定 envelope/data/block 形状并声明 `llmStreamCall: true`，投影不保留摘要、输出或调用正文；`developer/message` 仅接收 `tool-registry` source、非空精确 `tool-addition` / `tool-removal` blocks、`surfaceOp: "append"`、没有 `sourceEventSeqs`，且 `headerSeq` 只在存在 tool addition 时出现并早于当前 seq；`model/selection` 仅接受已知 envelope/data 字段、有效原生 seq/time、非空 provider/model 和可选非空 `reasoningEffort`。模型选择投影只保留事件类型与原生 seq，不复制路由值，也不生成 `llm.activity`，因为它只表示下一步选择而非请求事实。
+
+`approval/asked` 与 `approval/decided` 只在稳定完整源上、全会话每个审批 id 恰好配对一次、asked 先于 decided，且给出 `callId` 时能唯一匹配此前相同 callId/toolName 的 `tool/call` 后投影。输出只保留 phase 和官方闭集 outcome（`allowed-once`、`rejected`、`cancelled`、`unavailable`），不复制 id、callId、toolName 或 reason。`image/offload` 只在稳定完整源上按有序 surface 验证：每个 target 是当时仍在 surface 上的 `user/message` 或 `tool/result`，source seq 早于 offload；target 唯一，索引非空、递增、在对应 message 的 image occurrence 范围内，且没有重复或已 offload 的索引。marker 只保留原生 offload seq、target seq 与 image indexes。审批或图片事件族任一关联失效时整组继续 opaque；raw 到 marker 无法一一映射时也整组不投影。其他未知字段和错形状继续保留为 opaque raw。没有完整 surface / source 证据的 `developer/message replace` 与 source refs 继续 opaque；该 allowlist 不是 DSH parser 的替代品。
+
+历史 DSH team roster/mailbox 记录 `team/member`、`team/message/queued`、`team/message/delivered` 已由官方 Team 投影忽略。只接受观察到的 version 2 严格形状子集：member 的 context/phase 与必要字符串字段、queued 的必要消息字段及 text content blocks、delivered 的 message/target/team ID；每种 type 中任一行带未知字段或错形状时，该 type 全组保持 opaque。marker 只保留事件 type 和原生 seq，绝不保留团队、成员、消息正文或目标 ID；queued 与 delivered 独立标记，不推断配对或送达。`team/task` 仍承载任务状态，继续 opaque；未知 content block 变体也继续 opaque。
 
 ## 比较
 
@@ -33,10 +37,13 @@ CLI：
 - 相同 snapshot 得到全 unchanged、0 diff；新模式、增加、减少、消失分别得到稳定结果。
 - 对相同输入、不同文件名、不同机器临时目录生成一致结果；来源路径和 session ID 不得进入 snapshot。
 - schema version mismatch、畸形 JSON、负数/非整数计数被拒绝；partial coverage 与 skipped changes 明确标不可比。
+- `sourceIntegrityIssues` 为非零时 comparison 不可比；完整 DSH 源要求从字节 0 读至无游离字节的稳定 EOF。
 - `--fail-on-increase` 的通过、增长失败、不可比三类退出码各有 CLI 集成测试。
 - 浏览器选取 before/after 文件后显示变化和 coverage warning；取消/损坏文件不泄漏内容、不误显为零。
 - 真实 DSH snapshot 只在 coverage 完整且兼容时作为真实前后比较依据；coverage 不完整时必须拒绝结论并明确记录 warning。不提交 snapshot 或 session refs。
 - 跨版本验收若遇到 schema v1 baseline，可在验收脚本中使用 baseline 版本自己的 decoder 重新读取同一 cohort、审计每条 raw marker，再生成仅供该次验收的 v2 投影；不得改变 baseline patterns 或丢弃未识别 raw。原始 v1 仍须被产品 comparator 拒绝；投影后 coverage 不完整时仍必须阻断。
+- approval/image-offload baseline raw 与 candidate marker 按每个 session 的原生 seq 一一核对；正例与关系断裂、替换 surface、重复/越界 image index、不完整源等反例必须覆盖。
+- 历史 team roster/mailbox raw 与脱敏 marker 按每个 session 的原生 seq 一一核对；每个事件族都要覆盖严格正例、未知字段/错形状整组拒绝和 payload 不泄漏，并确认 queued 不推断 delivered。
 - 相同 coverage 计数但缺少同会话集合确认的两份 snapshot 必须标为不可比；通过调用者明确确认后才继续执行 coverage 门禁。
 - 修复前后真实 DSH 回归若没有目标模式正例，acceptance 必须把真实 oracle 的检查数、预期正例数、产品正例数和差异数分开报告；零正例不得表述为真实修复收益。目标规则仍需在同一固定正例 fixture 上证明 baseline 失败、candidate 与独立 oracle 一致，并继续用反例确认后续 activity 撤销观察。
 - 真实 cohort 产生正例需要新的 DSH provider retry 或人为终止正在运行的会话时，不作为只读验收步骤；记录为真实覆盖边界。全量日志中的 opaque raw/truncation/tail 仍必须按 coverage 门禁阻断，不能由 fixture 结果覆盖。

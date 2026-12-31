@@ -14,11 +14,13 @@
 - DSH 重试诊断页签展示 scheduled、started 与后续 assistant activity，保留重试上下文并按当前回放位置过滤未来证据。
 - 可靠性页聚合跨会话工具失败、未知结果和 DSH 重试问题，并提供精确事件回链与覆盖说明。
 - `blackbox case capture/verify` 保存严格脱敏、权限 0600 的结构分类回归用例；离线复验不运行 agent。
-- `blackbox reliability snapshot/compare` 导出 schema v2 匿名快照，分别报告 raw 与 opaque raw；比较前需确认同一会话集合，coverage 不可比时回归门禁阻断。
-- schema v1 快照会被当前比较器拒绝；跨版本验收必须先明确审计旧版 raw coverage，不能静默把旧快照当成 v2。
+- `blackbox reliability snapshot/compare` 导出 schema v3 匿名快照，分别报告 raw、opaque raw 与 DSH 源完整性；比较前需确认同一会话集合，coverage 不可比时回归门禁阻断。
+- schema v1/v2 快照会被当前比较器拒绝；跨版本验收必须先明确审计旧版 raw coverage，不能静默把旧快照当成 v3。
 - DSH retry-start 后明确标记的内部遥测不再阻断“截至当前记录未观察到活动”的暂时观察；未知 raw、截断与解码问题仍阻断。真实正例缺失时，验收记录明确区分真实覆盖和固定回归用例。
 - DSH 适配器只对已验证 schema 的 compaction summary 模型调用和 tool-registry `developer/message` append 元数据做无正文投影；replace、source refs、未知字段和结构不符的事件仍保留为 opaque raw，coverage 不完整时比较继续阻断。
 - DSH `model/selection` 仅在官方 schema 严格校验后投影为脱敏路由选择标记，保留原生 seq、不复制 provider/model 值，也不作为模型请求或重试后的 agent activity；畸形及未知结构仍保留为 opaque raw。
+- DSH approval 与 image-offload 仅在稳定完整源上通过配对和有序 surface 引用校验后投影；已废弃的 team roster/mailbox 记录只保留脱敏 type 与原生 seq，不保留正文，也不推断 queued/delivered 配对。未知字段、错形状及仍承载状态语义的事件继续计入 opaque coverage。
+- DSH zstd coverage 会检测首帧前/尾帧后的游离字节、未完成帧及文件在扫描期间变化；不完整或不稳定的全量源会阻止 snapshot comparison。
 - 页面支持下载脱敏用例、匿名快照与浏览器本地前后比较。
 - 面板布局按视口宽度调整左栏；窄屏将事件检查器收为抽屉，并重排可靠性与重试卡片，避免主面板横向溢出。
 - DSH 会话切换器改为分页读取完整会话列表，避免较早的重试会话被全局 300 条上限隐藏；插件清单声明既有 `0.2.x` 范围、桌面宿主实测的 `0.3.0-rc.3`，以及截至 2026-12-31 官方 npm `latest` / `next` 的 `0.4.0-rc.2`。最新 runtime 已通过隔离插件安装、认证路由、宽屏面板和窄屏结构验收；隔离桌面宿主中的受控 retry 卡片、宿主主题跟随，以及约 526 CSS px 下动态非空工具瀑布/时间线均已实测。生产日志仍没有真实 retry-positive 样本。

@@ -13,9 +13,11 @@ import { decodeFrames, SessionTailer } from '../src/live.ts'
 import { dshAdapter } from '../src/adapters/dsh.ts'
 import { buildIndex, extendIndex, seek, fold } from '../src/projector.ts'
 import type { Draft } from '../src/schema.ts'
-import { mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, appendFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { decodeSessionWithDiagnostics } from '../src/session-source.ts'
+import type { SourceSession } from '../src/sources.ts'
 
 const line = (o: Record<string, unknown>): string => JSON.stringify(o)
 
@@ -121,6 +123,23 @@ test('decodeFrames: 多帧拼接能一次解完', () => {
   assert.equal(r.lines.length, 3)
   assert.equal(r.consumed, buf.length)
   assert.equal(r.partial, false)
+  assert.equal(r.leadingBytes, false)
+})
+
+test('decodeFrames: 检出首帧前的未消费字节', () => {
+  const frame = zstdCompressSync(Buffer.from('{"a":1}\n'))
+  const r = decodeFrames(Buffer.concat([Buffer.from([0x00, 0x01]), frame]))
+  assert.equal(r.leadingBytes, true)
+  assert.equal(r.consumed, frame.length + 2)
+  assert.equal(r.partial, false)
+})
+
+test('decodeFrames: zstd 帧后的游离字节不算已完整消费', () => {
+  const frame = zstdCompressSync(Buffer.from('{"a":1}\n'))
+  const r = decodeFrames(Buffer.concat([frame, Buffer.from([0x00, 0x01])]))
+  assert.equal(r.partial, true)
+  assert.equal(r.consumed, 0, '含游离后缀的帧不得推进完整性偏移')
+  assert.deepEqual(r.lines, [])
 })
 
 test('decodeFrames: 最后一帧只写了一半时不推进偏移量', () => {
@@ -144,6 +163,103 @@ test('SessionTailer: 追加写后能读到新增行（增量，不重读）', ()
   assert.deepEqual(tailer.poll(), [])
   appendFileSync(file, zstdCompressSync(Buffer.from('{"a":2}\n{"a":3}\n')))
   assert.deepEqual(tailer.poll(), ['{"a":2}', '{"a":3}'])
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('decodeSessionWithDiagnostics: 稳定且完整的 DSH 源标记为 complete', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bb-complete-'))
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  writeFileSync(file, zstdCompressSync(Buffer.from(`${line({ type: 'session', version: 4, id: 's', createdAt: 1_700_000_000_000 })}\n`)))
+  const st = statSync(file)
+  const session: SourceSession = {
+    runtime: 'dsh', adapter: 'dsh', sessionId: 's', project: dir, file, format: 'zstd-jsonl', size: st.size, mtime: st.mtimeMs,
+  }
+  const decoded = decodeSessionWithDiagnostics(session, true)
+  assert.deepEqual(decoded.sourceIntegrity, {
+    complete: true,
+    from: 0,
+    consumed: st.size,
+    size: st.size,
+    partial: false,
+    leadingBytes: false,
+    stable: true,
+  })
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('decodeSessionWithDiagnostics: 拒绝从非首字节开始或含半帧的 DSH 源', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bb-incomplete-'))
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  const frame = zstdCompressSync(Buffer.from(`${line({ type: 'session', version: 4, id: 's', createdAt: 1_700_000_000_000 })}\n`))
+  writeFileSync(file, Buffer.concat([Buffer.from([0x00]), frame]))
+  const st = statSync(file)
+  const session: SourceSession = {
+    runtime: 'dsh', adapter: 'dsh', sessionId: 's', project: dir, file, format: 'zstd-jsonl', size: st.size, mtime: st.mtimeMs,
+  }
+  assert.equal(decodeSessionWithDiagnostics(session, true).sourceIntegrity?.complete, false)
+
+  const partial = frame.subarray(0, Math.floor(frame.length * 0.6))
+  writeFileSync(file, partial)
+  const partialStat = statSync(file)
+  const partialSession = { ...session, size: partialStat.size, mtime: partialStat.mtimeMs }
+  const partialResult = decodeSessionWithDiagnostics(partialSession, true).sourceIntegrity
+  assert.equal(partialResult?.complete, false)
+  assert.equal(partialResult?.partial, true)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('decodeSessionWithDiagnostics: 拒绝与发现快照不一致的 DSH 源', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bb-stale-'))
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  writeFileSync(file, zstdCompressSync(Buffer.from(`${line({ type: 'session', version: 4, id: 's', createdAt: 1_700_000_000_000 })}\n`)))
+  const st = statSync(file)
+  const session: SourceSession = {
+    runtime: 'dsh', adapter: 'dsh', sessionId: 's', project: dir, file, format: 'zstd-jsonl', size: st.size + 1, mtime: st.mtimeMs,
+  }
+  const result = decodeSessionWithDiagnostics(session, true).sourceIntegrity
+  assert.equal(result?.complete, false)
+  assert.equal(result?.stable, false)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('decodeSessionWithDiagnostics: 完整稳定 DSH 源才投影上下文标记并保留错形团队事件族', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bb-context-'))
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  const rows = [
+    { type: 'session', version: 4, id: 's', createdAt: 1_700_000_000_000 },
+    { type: 'approval/asked', seq: 1, time: 1_700_000_000_001, data: { id: 'SECRET_APPROVAL', toolName: 'read', reason: 'SECRET_REASON' } },
+    { type: 'approval/decided', seq: 2, time: 1_700_000_000_002, data: { id: 'SECRET_APPROVAL', outcome: 'cancelled' } },
+    { type: 'user/message', seq: 3, time: 1_700_000_000_003, surfaceOp: 'append', data: { id: 'u', role: 'user', source: { kind: 'user' }, content: [{ type: 'image', attachment: { id: 'SECRET_IMAGE' } }] } },
+    { type: 'image/offload', seq: 4, time: 1_700_000_000_004, data: { targets: [{ seq: 3, imageIndexes: [0] }] } },
+    { type: 'team/member', seq: 5, time: 1_700_000_000_005, data: { version: 2, teamId: 'SECRET_TEAM', member: { context: 'fork', description: 'SECRET_MEMBER_DESCRIPTION', id: 'SECRET_MEMBER', name: 'SECRET_NAME', phase: 'active', provider: 'SECRET_PROVIDER' } } },
+    { type: 'team/message/queued', seq: 6, time: 1_700_000_000_006, data: { version: 2, teamId: 'SECRET_TEAM', message: { id: 'SECRET_MESSAGE', senderId: 'SECRET_SENDER', senderName: 'SECRET_SENDER_NAME', targetId: 'SECRET_TARGET', content: [{ type: 'text', text: 'SECRET_BODY' }] } } },
+    { type: 'team/message/queued', seq: 7, time: 1_700_000_000_007, data: { version: 2, teamId: 'SECRET_TEAM', unexpected: true, message: { id: 'SECRET_BAD_MESSAGE', senderId: 'SECRET_SENDER', senderName: 'SECRET_SENDER_NAME', targetId: 'SECRET_TARGET', content: [{ type: 'text', text: 'SECRET_BAD_BODY' }] } } },
+    { type: 'team/message/delivered', seq: 8, time: 1_700_000_000_008, data: { version: 2, teamId: 'SECRET_TEAM', messageId: 'SECRET_MESSAGE', targetId: 'SECRET_TARGET' } },
+  ]
+  const encoded = zstdCompressSync(Buffer.from(`${rows.map(line).join('\n')}\n`))
+  writeFileSync(file, encoded)
+  const st = statSync(file)
+  const session: SourceSession = {
+    runtime: 'dsh', adapter: 'dsh', sessionId: 's', project: dir, file, format: 'zstd-jsonl', size: st.size, mtime: st.mtimeMs,
+  }
+  const decoded = decodeSessionWithDiagnostics(session, true)
+  const projected = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected')
+  assert.equal(decoded.sourceIntegrity?.complete, true)
+  assert.deepEqual(projected.map((event) => event.sourceSeq), [1, 2, 4, 5, 8])
+  assert.deepEqual(projected.map((event) => event.data['line']), ['approval/asked', 'approval/decided', 'image/offload', 'team/member', 'team/message/delivered'])
+  assert.deepEqual(projected[1]?.data['outcome'], 'cancelled')
+  assert.deepEqual(projected[2]?.data['targets'], [{ seq: 3, imageIndexes: [0] }])
+  assert.doesNotMatch(JSON.stringify(projected), /SECRET_APPROVAL|SECRET_REASON|SECRET_IMAGE|SECRET_TEAM|SECRET_MEMBER|SECRET_NAME|SECRET_PROVIDER|SECRET_MESSAGE|SECRET_SENDER|SECRET_TARGET|SECRET_BODY/)
+  const opaqueTeamRows = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'line')
+  assert.equal(opaqueTeamRows.length, 2, 'malformed queued family remains opaque as a whole')
+  assert.ok(opaqueTeamRows.some((event) => String(event.data['line']).includes('SECRET_BODY')))
+  assert.ok(opaqueTeamRows.some((event) => String(event.data['line']).includes('SECRET_BAD_BODY')))
+
+  const incomplete = { ...session, size: st.size + 1 }
+  const rejected = decodeSessionWithDiagnostics(incomplete, true)
+  assert.equal(rejected.sourceIntegrity?.complete, false)
+  assert.equal(rejected.events.some((event) => event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected'), false)
+  assert.equal(rejected.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'line').length, 7)
   rmSync(dir, { recursive: true, force: true })
 })
 

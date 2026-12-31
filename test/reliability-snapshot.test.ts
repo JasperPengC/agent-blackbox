@@ -4,12 +4,12 @@ import { analyzeReliabilitySession, type ReliabilityReport } from '../src/reliab
 import { compareReliabilitySnapshots, parseReliabilitySnapshot, toReliabilitySnapshot } from '../src/reliability-snapshot.ts'
 import type { ReliabilitySnapshot, ReliabilitySnapshotPattern } from '../web/reliability-comparison.js'
 
-const coverage = () => ({ discovered: 3, scanned: 3, skipped: 0, partial: 0, unscanned: 0, full: 3, tail: 0, rawEvents: 0, opaqueRawEvents: 0, truncatedEvents: 0, decoderIssues: 0, warnings: [] })
+const coverage = () => ({ discovered: 3, scanned: 3, skipped: 0, partial: 0, unscanned: 0, full: 3, tail: 0, rawEvents: 0, opaqueRawEvents: 0, truncatedEvents: 0, decoderIssues: 0, sourceIntegrityIssues: 0, warnings: [] })
 const pattern = (id: number, occurrenceCount: number, sessionCount = 1): ReliabilitySnapshotPattern => ({
   fingerprint: `rp-${String(id).padStart(32, '0')}`, kind: 'tool_failure', runtime: 'claude-code',
   dimensions: { tool: 'bash' }, occurrenceCount, sessionCount, repeated: sessionCount >= 2,
 })
-const snapshot = (patterns: ReliabilitySnapshotPattern[] = []): ReliabilitySnapshot => ({ schemaVersion: 2, patterns, coverage: coverage() })
+const snapshot = (patterns: ReliabilitySnapshotPattern[] = []): ReliabilitySnapshot => ({ schemaVersion: 3, patterns, coverage: coverage() })
 
 test('snapshot 丢弃来源证据，固定字段顺序并按 fingerprint 排序', () => {
   const a = toReliabilitySnapshot({ patterns: [
@@ -69,7 +69,7 @@ test('相同 session 集合确认与 coverage completeness 分开判断', () => 
 })
 
 test('coverage 必须完整且全部相等；opaque raw、截断和 decoder 问题不可比', () => {
-  for (const key of ['opaqueRawEvents', 'truncatedEvents', 'decoderIssues'] as const) {
+  for (const key of ['opaqueRawEvents', 'truncatedEvents', 'decoderIssues', 'sourceIntegrityIssues'] as const) {
     const incomplete = snapshot([pattern(1, 1)])
     incomplete.coverage[key] = 1
     assert.equal(compareReliabilitySnapshots(incomplete, incomplete, { sameSessionSet: true }).comparable, false, key)
@@ -96,7 +96,7 @@ test('coverage 必须完整且全部相等；opaque raw、截断和 decoder 问�
 
 test('snapshot parser 严格拒绝未知字段、秘密 label、异常 count 与重复指纹', () => {
   const invalid: unknown[] = [
-    { ...snapshot(), schemaVersion: 1 }, { ...snapshot(), file: '/private/SECRET' },
+    { ...snapshot(), schemaVersion: 2 }, { ...snapshot(), file: '/private/SECRET' },
     { ...snapshot(), coverage: { ...coverage(), warnings: ['SECRET_WARNING'] } },
     { ...snapshot(), coverage: { ...coverage(), discovered: -1 } },
     { ...snapshot(), coverage: { ...coverage(), opaqueRawEvents: 1 } },

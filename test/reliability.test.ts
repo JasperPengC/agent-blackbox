@@ -74,6 +74,23 @@ test('跨会话 reliability：只按稳定结构维度分组，失败重复计 s
   }
 })
 
+test('reliability coverage: DSH 全量源未消费到稳定 EOF 时阻断完整性', () => {
+  const base = mkdtempSync(join(tmpdir(), 'bb-reliability-integrity-'))
+  try {
+    const file = dshSession('with-trailing-bytes', [], base)
+    const bytes = readFileSync(file)
+    writeFileSync(file, Buffer.concat([bytes, Buffer.from([0x00, 0x01])]))
+    const report = scanReliability({ roots: roots(base), runtime: 'dsh' })
+    assert.equal(report.coverage.discovered, 1)
+    assert.equal(report.coverage.scanned, 1)
+    assert.equal(report.coverage.full, 1)
+    assert.equal(report.coverage.sourceIntegrityIssues, 1)
+    assert.ok(report.coverage.warnings.includes('source_integrity_incomplete'))
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
 test('tool result 三态 classifier：false 与 missing 不合并', () => {
   const failure = classifyToolResult(event(1, 'tool.result', { ok: false, error: 'SECRET_MARKER', code: 'E_DENIED', status: 403 }), 'claude-code', 'bash')
   const unknown = classifyToolResult(event(2, 'tool.result', { output: 'SECRET_MARKER' }), 'claude-code', 'bash')

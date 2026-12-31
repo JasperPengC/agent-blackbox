@@ -117,7 +117,7 @@ DSH 会话的“重试”页签按调度、启动和后续活动展示重试证�
 
 可靠性页面会在本机会话中汇总重复工具失败、未知结果和 DSH 重试记录问题，并显示扫描覆盖。每条模式都能回到原会话证据。
 
-“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容和解码问题会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。DSH 后续出现模型活动也不代表整个任务成功。
+“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影；已废弃的 DSH team roster/mailbox 记录只保留脱敏类型与原生 seq，不推断消息送达。其他未知 raw 仍计入 opaque coverage。DSH 后续出现模型活动也不代表整个任务成功。
 
 真实会话没有出现某个模式时，不会被当作该模式已验证或已修复；候选版本会把真实覆盖与固定回归用例分开记录在本地验收报告中。
 
@@ -140,7 +140,7 @@ blackbox reliability compare --before <之前.json> --after <当前.json> --same
 
 比较只说明记录数量的变化，不推断根因或自动宣称修复。快照只保留匿名聚合计数，无法证明两份快照来自同一批会话；比较前必须确认并传入 `--same-session-set`（网页中勾选同一批会话确认项）。`--fail-on-increase` 在覆盖完整、相同且已确认会话集合后，发现增长时返回 1；coverage 不可比或未确认会话集合时返回 2，避免把缺失数据或不同数据集当作改善。
 
-快照 schema 版本也必须兼容。当前比较器拒绝旧 schema v1；升级后请重新导出同一 schema 下的 baseline 和 candidate。会话集合确认不能绕过格式或 coverage 门禁。
+快照 schema 版本也必须兼容。当前比较器使用 schema v3，拒绝旧 schema v1/v2；升级后请重新导出同一 schema 下的 baseline 和 candidate。会话集合确认不能绕过格式或 coverage 门禁。
 
 ## 支持的数据源
 
