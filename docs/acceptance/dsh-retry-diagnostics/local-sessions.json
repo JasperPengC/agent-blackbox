@@ -3,7 +3,7 @@
   "metrics": {
     "adapter.activity_source_unmatched": 0,
     "adapter.activity.attempt": 3326,
-    "adapter.activity.message": 38125,
+    "adapter.activity.message": 38182,
     "adapter.missing_source_seq": 0,
     "adapter.retry_source_unmatched": 0,
     "adapter.retry.scheduled": 2859,
@@ -71,6 +71,9 @@
     "real_http.status_error": 0,
     "source.activity.attempt": 3326,
     "source.activity.message": 38125,
+    "source.compaction.summary_model_calls": 57,
+    "source.compaction.summary_model_calls.full": 33,
+    "source.compaction.summary_model_calls.tail": 24,
     "source.duplicate_seq": 0,
     "source.invalid_json": 0,
     "source.non_object_json": 0,
@@ -99,8 +102,8 @@
   },
   "queryTimingMs": {
     "runs": 3,
-    "p50": 58.485,
-    "p95": 68.515
+    "p50": 65.842,
+    "p95": 67.972
   },
   "issues": {}
 }

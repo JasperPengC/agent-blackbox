@@ -5,7 +5,7 @@ import { dshAdapter } from '../src/adapters/dsh.ts'
 import { buildIndex } from '../src/projector.ts'
 import { queryRetries, type RetryRecord } from '../src/retry-diagnostics.ts'
 import { createRouter } from '../src/server.ts'
-import { decodeSessionWithDiagnostics } from '../src/session-source.ts'
+import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
 import { defaultRoots, discoverAll, type SourceSession } from '../src/sources.ts'
 import { readAllFrames } from '../src/live.ts'
 import type { Draft, Event } from '../src/schema.ts'
@@ -62,6 +62,65 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const validInt = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+const COMPACTION_ENVELOPE_FIELDS = new Set(['type', 'seq', 'time', 'data', 'ignorable'])
+const COMPACTION_DATA_FIELDS = new Set([
+  'compactionId', 'sourceCommandId', 'summary', 'shadowedRange', 'shadowedSeqs', 'omittedSeqs',
+  'toolResultLimits', 'shadowedTokenCount', 'provider', 'model', 'maxTokens', 'usage', 'rawOutput', 'llmStreamCall',
+])
+const COMPACTION_CONTENT_TYPES = new Set([
+  'file', 'image', 'reasoning', 'text', 'tool-addition', 'tool-call', 'tool-removal',
+])
+
+// Independent source-side count for the reliability-only projection. Keep this
+// strict so malformed or future schema rows remain raw coverage blockers.
+function isCompactionSummaryModelCall(row: RawRow): boolean {
+  if (row['type'] !== 'compaction/summary' || !validInt(row['seq'])) return false
+  if (Object.keys(row).some((key) => !COMPACTION_ENVELOPE_FIELDS.has(key))) return false
+  if (row['ignorable'] !== undefined && row['ignorable'] !== true) return false
+  if (typeof row['time'] !== 'number' || !Number.isFinite(row['time']) || row['time'] < 0) return false
+
+  const data = isObject(row['data']) ? row['data'] : {}
+  if (Object.keys(data).some((key) => !COMPACTION_DATA_FIELDS.has(key))) return false
+  const content = (value: unknown): boolean => Array.isArray(value) && value.every((raw) =>
+    isObject(raw) && COMPACTION_CONTENT_TYPES.has(String(raw['type'] ?? '')),
+  )
+  if (
+    typeof data['compactionId'] !== 'string' || data['compactionId'] === '' ||
+    !content(data['summary']) || !content(data['rawOutput']) || data['llmStreamCall'] !== true ||
+    typeof data['provider'] !== 'string' || data['provider'] === '' ||
+    typeof data['model'] !== 'string' || data['model'] === '' ||
+    !validInt(data['shadowedTokenCount']) || !Array.isArray(data['shadowedSeqs']) ||
+    !data['shadowedSeqs'].every(validInt)
+  ) return false
+  if (data['sourceCommandId'] !== undefined && typeof data['sourceCommandId'] !== 'string') return false
+  if (data['maxTokens'] !== undefined && !validInt(data['maxTokens'])) return false
+  if (data['omittedSeqs'] !== undefined && (!Array.isArray(data['omittedSeqs']) || !data['omittedSeqs'].every(validInt))) return false
+
+  const range = isObject(data['shadowedRange']) ? data['shadowedRange'] : {}
+  const start = range['start']
+  const end = range['end']
+  if (
+    Object.keys(range).some((key) => key !== 'start' && key !== 'end') ||
+    !validInt(start) || !validInt(end) || start > end
+  ) return false
+  if (data['toolResultLimits'] !== undefined) {
+    if (!isObject(data['toolResultLimits'])) return false
+    const limits = data['toolResultLimits']
+    const limitKeys = ['thresholdChars', 'headChars', 'tailChars']
+    if (Object.keys(limits).some((key) => !limitKeys.includes(key)) || !limitKeys.every((key) => validInt(limits[key]))) return false
+  }
+  if (data['usage'] !== undefined) {
+    if (!isObject(data['usage'])) return false
+    const usage = data['usage']
+    const usageKeys = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens', 'totalTokens']
+    if (
+      Object.keys(usage).some((key) => !usageKeys.includes(key)) ||
+      !validInt(usage['inputTokens']) || !validInt(usage['outputTokens']) ||
+      usageKeys.some((key) => usage[key] !== undefined && !validInt(usage[key]))
+    ) return false
+  }
+  return true
+}
 
 function fieldType(value: unknown): string {
   if (value === undefined) return 'absent'
@@ -160,6 +219,7 @@ function analyzeSession(session: SourceSession, metrics: Record<string, number>)
     started: metrics['source.retry.started'] ?? 0,
     attempt: metrics['source.activity.attempt'] ?? 0,
     message: metrics['source.activity.message'] ?? 0,
+    compactionSummary: metrics['source.compaction.summary_model_calls'] ?? 0,
   }
   const adapterBefore = {
     scheduled: metrics['adapter.retry.scheduled'] ?? 0,
@@ -231,6 +291,9 @@ function analyzeSession(session: SourceSession, metrics: Record<string, number>)
       if (!validInt(data['turn']) || !validInt(data['step'])) continue
       const key = JSON.stringify([session.sessionId, data['turn'], data['step']])
       addToMap(activityBySessionStep, key, evidence)
+    } else if (isCompactionSummaryModelCall(row)) {
+      bump(metrics, 'source.compaction.summary_model_calls')
+      bump(metrics, `source.compaction.summary_model_calls.${session.size > FULL_LOAD_LIMIT ? 'tail' : 'full'}`)
     }
     if (type === 'subagent/catalog') bump(metrics, 'source.subagent_catalogs')
     if (validInt(row['seq'])) {
@@ -271,7 +334,11 @@ function analyzeSession(session: SourceSession, metrics: Record<string, number>)
     ['scheduled', (metrics['source.retry.scheduled'] ?? 0) - sourceBefore.scheduled],
     ['started', (metrics['source.retry.started'] ?? 0) - sourceBefore.started],
     ['attempt', (metrics['source.activity.attempt'] ?? 0) - sourceBefore.attempt],
-    ['message', (metrics['source.activity.message'] ?? 0) - sourceBefore.message],
+    [
+      'message',
+      (metrics['source.activity.message'] ?? 0) - sourceBefore.message +
+        (metrics['source.compaction.summary_model_calls'] ?? 0) - sourceBefore.compactionSummary,
+    ],
   ] as const
   for (const [phase, expected] of expectedAdapterCounts) {
     const adapterTotal = phase === 'scheduled' || phase === 'started'

@@ -156,3 +156,13 @@
 - [x] **Step 2: 完整重跑主仓门禁。** `npm test` 276/276、typecheck、build、core tarball smoke、主仓插件打包、独立插件测试 9/9 与 80-file tarball smoke、跨版本 cohort oracle、生产 DSH retry oracle、受控 retry oracle、父子合并 retry oracle 和 `git diff --check` 均通过；全量 comparator 按 opaque/truncated/tail coverage 保持 `coverage_incomplete` 阻断。最新 retry oracle 检查 201 个可比候选，expected/product positives 为 0/0；受控 oracle `requests=2, scheduled=1, started=1, before=0, candidate=1, oracle=1, nonLoopbackNetworkAttempts=0`；3 次 retry 查询 p50 58.485 ms、p95 68.515 ms。
 - [x] **Step 3: 更新 README、spec、plan 与 acceptance。** 文档区分已通过、coverage 阻断和生产真实 retry-positive 缺样本；RC2 桌面受控 retry 卡片、主题跟随、合成非空瀑布与动态非空窄窗结果均有独立记录。全量 comparator coverage 与生产真实 retry-positive 仍是候选门槛边界。
 - [x] **Step 4: 完成主仓本地提交并确认两个仓库工作树干净。** 主仓和独立插件均本地提交；确认双仓工作树干净。保持本地，不推送、不打 tag、不发布。
+
+### Task 14: 审计 opaque raw 并补齐隔离 GUI 最后窗口退出验收
+
+**Goal:** 仅依据可核对的 DSH schema 解码真实会话中的安全事件；未知、截断和没有安全投影的记录继续阻断 coverage。实际验证独立 app 的最后窗口退出链，保留未满足的发版门槛。
+
+- [x] **Step 1: 对真实 raw 与截断帧做匿名审计。** 新增 `scripts/audit-dsh-opaque-coverage.ts`，只输出聚合类型和计数。101 个会话为 100 full、1 tail；baseline 6,934 raw、1,270 opaque、40 truncated。原始 opaque 共 15 种类型；40 条截断均按前缀、长度和原生 type 找到完整源帧，且属于 `developer/message`。
+- [x] **Step 2: 严格投影 DSH compaction summary 模型调用并加入回归。** 仅接受已核对 envelope/data/content block schema 且 `llmStreamCall === true` 的事件，投影只带活动种类、原生 seq 和来源 type，不保存 summary/rawOutput，不填 turn/step。未知字段或坏结构仍是 raw。coverage 解码范围内 36 条转为 activity（33 full + 3 tail），candidate raw 降至 6,898、opaque 1,234、truncated 4；schema 正反例与“不满足 retry step 活动条件”均有测试。独立 retry 源 oracle 全文件验证 57 条（33 full + 24 tail）；其中 tail head 的 21 条超出 coverage 窗口，仍由 tail partial 阻断。
+- [x] **Step 3: 复跑跨版本、生产日志和本地包门禁。** 15 个完整会话 comparator comparable=true、warnings=[]、4 个 tool-failure fingerprints 的 24 次观察 unchanged。101 会话全量因 opaque 1,234、truncated 4、tail 1 且 coverage mismatch 保持阻断；变化只用于诊断。DSH retry oracle 检查 266 个可比候选，生产正例 0；retry merge/HTTP 差异 0。`npm test` 278/278、typecheck、build、core tarball smoke、plugin pack 与 `git diff --check` 通过。
+- [x] **Step 4: 验收真实可见 NSWindow 的最后窗口关闭。** 临时 regular NSApplication harness 将真实 NSWindow 排到后方但不激活 app，实际关闭后记录 `windowWillClose`、terminate=true、`applicationWillTerminate`，并由 shell 验证临时 sidecar PID 和 health endpoint 退出。8 秒 watchdog 未触发；`build_and_run.sh --build-only` 未启动或替换 `/Applications` 预览，复查原实例仍健康。
+- [x] **Step 5: 记录无法在本机消除的外部门槛并保留本地状态。** 本机没有 DSH NEXT pointer、XCTest/Xcode 和 Developer ID 签名/公证权限；真实生产 retry-positive 样本仍不存在。保留 opaque raw 与 tail coverage 阻断；只提交本地变更，不推送、不发布、不打 tag。

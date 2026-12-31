@@ -31,15 +31,21 @@ let truncatedEvents = 0
 let matchedTruncatedFrames = 0
 let unmatchedTruncatedFrames = 0
 let projectedCompactionSummaryCalls = 0
+let projectedCompactionSummaryCallsFull = 0
+let projectedCompactionSummaryCallsTail = 0
 
 for (const session of sessions) {
   const decoded = decodeSessionWithDiagnostics(session, false, 1)
-  if (decoded.events.length > 0 && session.size > FULL_LOAD_LIMIT) tail++
+  const isTail = decoded.events.length > 0 && session.size > FULL_LOAD_LIMIT
+  if (isTail) tail++
   else full++
   rawEvents += decoded.diagnostics.rawEvents
-  projectedCompactionSummaryCalls += decoded.events.filter((event) =>
+  const projectedForSession = decoded.events.filter((event) =>
     event.kind === 'llm.activity' && object(event.data['source'])['type'] === 'compaction/summary',
   ).length
+  projectedCompactionSummaryCalls += projectedForSession
+  if (isTail) projectedCompactionSummaryCallsTail += projectedForSession
+  else projectedCompactionSummaryCallsFull += projectedForSession
 
   const opaque = decoded.events.filter((event) =>
     event.kind === 'raw' && event.data['stream'] !== 'dsh-internal',
@@ -78,7 +84,16 @@ assert.equal(opaqueRawEvents, [...counts.values()].reduce((sum, count) => sum + 
 assert.equal(matchedTruncatedFrames + unmatchedTruncatedFrames, truncatedEvents)
 process.stdout.write(JSON.stringify({
   sessions: { total: sessions.length, full, tail },
-  candidate: { rawEvents, opaqueRawEvents, truncatedEvents, projectedCompactionSummaryCalls },
+  candidate: {
+    rawEvents,
+    opaqueRawEvents,
+    truncatedEvents,
+    projectedCompactionSummaryCalls,
+    projectedCompactionSummaryCallsByCoverage: {
+      full: projectedCompactionSummaryCallsFull,
+      tail: projectedCompactionSummaryCallsTail,
+    },
+  },
   truncatedSourceMatch: { matched: matchedTruncatedFrames, unmatched: unmatchedTruncatedFrames },
   opaqueByType: Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b))),
 }, null, 2) + '\n')
