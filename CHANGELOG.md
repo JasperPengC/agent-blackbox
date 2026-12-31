@@ -19,11 +19,11 @@
 - DSH retry-start 后明确标记的内部遥测不再阻断“截至当前记录未观察到活动”的暂时观察；未知 raw、截断与解码问题仍阻断。真实正例缺失时，验收记录明确区分真实覆盖和固定回归用例。
 - DSH 适配器只对已验证 schema 的 compaction summary 模型调用和 tool-registry `developer/message` append 元数据做无正文投影；replace、source refs、未知字段和结构不符的事件仍保留为 opaque raw，coverage 不完整时比较继续阻断。
 - DSH `model/selection` 仅在官方 schema 严格校验后投影为脱敏路由选择标记，保留原生 seq、不复制 provider/model 值，也不作为模型请求或重试后的 agent activity；畸形及未知结构仍保留为 opaque raw。
-- DSH approval 与 image-offload 仅在稳定完整源上通过配对和有序 surface 引用校验后投影；已废弃的 team roster/mailbox 记录只保留脱敏 type 与原生 seq，不保留正文，也不推断 queued/delivered 配对。未知字段、错形状及仍承载状态语义的事件继续计入 opaque coverage。
+- DSH approval 与 image-offload 仅在稳定完整源上通过配对和有序 surface 引用校验后投影；已废弃的 team roster/mailbox 记录只保留脱敏 type 与原生 seq，不保留正文，也不推断 queued/delivered 配对。新增严格 marker 投影覆盖 `compaction/prune`、`goal/change`、`subagent/descriptor` 与 `team/task`：闭合 schema 校验嵌套字段，任何同 type 错形状行都会让整类保留 raw；prune 还需匹配当前 surface span，并由紧邻的 replace 及 `sourceEventSeqs` 引用该 span。输出只留 type 与 seq，不泄漏敏感 payload。未知结构仍计入 opaque coverage，真实生产 retry-positive 样本仍缺，不能由受控正例替代。
 - DSH zstd coverage 会检测首帧前/尾帧后的游离字节、未完成帧及文件在扫描期间变化；不完整或不稳定的全量源会阻止 snapshot comparison。
 - 页面支持下载脱敏用例、匿名快照与浏览器本地前后比较。
 - 面板布局按视口宽度调整左栏；窄屏将事件检查器收为抽屉，并重排可靠性与重试卡片，避免主面板横向溢出。
-- DSH 会话切换器改为分页读取完整会话列表，避免较早的重试会话被全局 300 条上限隐藏；插件清单声明既有 `0.2.x` 范围、桌面宿主实测的 `0.3.0-rc.3`，以及截至 2026-12-31 官方 npm `latest` / `next` 的 `0.4.0-rc.2`。最新 runtime 已通过隔离插件安装、认证路由、宽屏面板和窄屏结构验收；隔离桌面宿主中的受控 retry 卡片、宿主主题跟随，以及约 526 CSS px 下动态非空工具瀑布/时间线均已实测。生产日志仍没有真实 retry-positive 样本。
+- DSH 会话切换器改为分页读取完整会话列表，避免较早的重试会话被全局 300 条上限隐藏；插件清单声明既有 `0.2.x` 范围、桌面宿主实测的 `0.3.0-rc.3`，以及截至 2027-01-01 官方 npm `latest` / `next` 的 `0.4.0-rc.2`。最新 runtime 已通过隔离插件安装、认证路由、宽屏面板和窄屏结构验收；隔离桌面宿主中的受控 retry 卡片、宿主主题跟随，以及约 526 CSS px 下动态非空工具瀑布/时间线均已实测。生产日志仍没有真实 retry-positive 样本。
 - DSH 宿主切换明暗主题时，即使主题提示已显示也立即更新提示文案。
 - 修复实时数据或快照索引补齐后工具瀑布仍被隐藏的问题；窄屏保留会话对比入口，并可展开 Token、阻塞归因和会话构成分析。扩大底部回放区以显示完整时间轴。
 

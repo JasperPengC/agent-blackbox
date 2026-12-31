@@ -217,7 +217,8 @@ function scanFullReliability(
             if (event.data['line'] === 'image/offload') sequenceAudit.projectedImageOffload.push(projectedSeq)
             if ([
               'team/member', 'team/message/queued', 'team/message/delivered',
-              'compaction/start', 'compaction/end', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
+              'compaction/start', 'compaction/end', 'compaction/prune', 'goal/change',
+              'subagent/descriptor', 'team/task', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
             ].includes(String(event.data['line']))) {
               sequenceAudit.projectedKnownMarker.push(`${event.data['line']}\0${projectedSeq}`)
             }
@@ -225,7 +226,8 @@ function scanFullReliability(
           if ([
             'model/selection', 'approval/asked', 'approval/decided', 'image/offload',
             'team/member', 'team/message/queued', 'team/message/delivered',
-            'compaction/start', 'compaction/end', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
+            'compaction/start', 'compaction/end', 'compaction/prune', 'goal/change',
+            'subagent/descriptor', 'team/task', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
           ].includes(String(event.data['line']))) continue
         }
         const type = rawSourceType(event)
@@ -234,7 +236,8 @@ function scanFullReliability(
         if (type === 'image/offload' && seq !== undefined) sequenceAudit.rawImageOffload.push(seq)
         if (type !== undefined && [
           'team/member', 'team/message/queued', 'team/message/delivered',
-          'compaction/start', 'compaction/end', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
+          'compaction/start', 'compaction/end', 'compaction/prune', 'goal/change',
+          'subagent/descriptor', 'team/task', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
         ].includes(type) && seq !== undefined) {
           sequenceAudit.rawKnownMarker.push(`${type}\0${seq}`)
         }
@@ -449,7 +452,8 @@ for (const session of baselineDiscovered) {
   candidateProjectedKnownMarkerRows += current.events.filter((event: any) =>
     event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected' && [
       'team/member', 'team/message/queued', 'team/message/delivered',
-      'compaction/start', 'compaction/end', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
+      'compaction/start', 'compaction/end', 'compaction/prune', 'goal/change',
+      'subagent/descriptor', 'team/task', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
     ].includes(String(event.data['line'])),
   ).length
   assert.equal(current.diagnostics.truncatedEvents, 0)
@@ -656,9 +660,10 @@ assert.equal(candidateDeepV2.coverage.full, candidateAllSessions.length)
 assert.equal(candidateDeepV2.coverage.tail, 0)
 assert.deepEqual(baselineDeepV2.coverage, candidateDeepV2.coverage)
 const fullReadComparison = compareReliabilitySnapshots(baselineDeepV2, candidateDeepV2, { sameSessionSet: true })
-assert.equal(fullReadComparison.comparable, false)
-assert.ok(fullReadComparison.warnings.includes('coverage_incomplete'))
-assert.ok(!fullReadComparison.warnings.includes('coverage_mismatch'))
+assert.equal(baselineDeepV2.coverage.opaqueRawEvents, 0)
+assert.equal(candidateDeepV2.coverage.opaqueRawEvents, 0)
+assert.equal(fullReadComparison.comparable, true)
+assert.deepEqual(fullReadComparison.warnings, [])
 assert.ok(fullReadComparison.patterns.length > 0)
 assert.deepEqual(sourceState(baselineDiscovered), cohortState, 'cohort files changed during the two-version scan')
 assert.deepEqual(sourceState(baselineAllSessions), fullState, 'full cohort files changed during the two-version scan')
@@ -676,7 +681,7 @@ process.stdout.write(JSON.stringify({
   },
   schema: {
     directV1ToV2: { comparable: directComparison.comparable, warnings: directComparison.warnings },
-    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; only one-to-one schema-validated compaction summary, developer/message, model/selection, approval, image/offload, and payload-free known-marker projections are normalized',
+    acceptanceProjection: 'baseline raw events were re-decoded with the pinned e001da8 adapter; compaction/prune additionally requires the documented current-surface span and immediately adjacent replacement relationship; only one-to-one schema-validated projections are normalized',
   },
   syntheticBoundaryRegression: {
     scenario: 'scheduled + started + allowlisted dsh-internal raw + EOF before agent activity',
@@ -743,6 +748,6 @@ process.stdout.write(JSON.stringify({
       beforeOccurrences: occurrencesOfKind(baselineDeepV2.patterns, 'retry_started_no_activity'),
       afterOccurrences: occurrencesOfKind(candidateDeepV2.patterns, 'retry_started_no_activity'),
     },
-    interpretation: 'tail=0 after full decode; comparator remains strictly blocked by residual opaque raw events',
+    interpretation: 'tail=0 after full decode; all opaque raw events have audited projections and the full-read comparator is comparable',
   },
 }, null, 2) + '\n')
