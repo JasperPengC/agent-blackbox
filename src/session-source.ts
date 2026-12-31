@@ -15,7 +15,7 @@ import { existsSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { getAdapter } from './adapters/index.ts'
 import { projectDshContextMarkers, type DshContextMarker } from './adapters/dsh-context.ts'
-import { projectDshTeamMarkers, type DshTeamMarker } from './adapters/dsh-known-markers.ts'
+import { projectDshKnownMarkers, type DshKnownMarker } from './adapters/dsh-known-markers.ts'
 import { NdjsonTail } from './ndjson.ts'
 import { buildIndex, extendIndex, type Index } from './projector.ts'
 import type { Draft, Event } from './schema.ts'
@@ -204,11 +204,11 @@ function markerType(marker: DshContextMarker): string {
   return marker.phase === 'asked' ? 'approval/asked' : 'approval/decided'
 }
 
-function sourceMarkerType(marker: DshContextMarker | DshTeamMarker): string {
+function sourceMarkerType(marker: DshContextMarker | DshKnownMarker): string {
   return 'kind' in marker ? markerType(marker) : marker.type
 }
 
-function sourceMarkerFamily(marker: DshContextMarker | DshTeamMarker): string {
+function sourceMarkerFamily(marker: DshContextMarker | DshKnownMarker): string {
   return 'kind' in marker ? marker.kind : marker.type
 }
 
@@ -230,8 +230,8 @@ function sourceRow(value: unknown): { type: string; seq: number } | undefined {
 function projectDshContextEvents(events: Event[], lines: readonly string[], complete: boolean): Event[] {
   if (!complete) return events
   const contextMarkers = projectDshContextMarkers(lines, true).markers
-  const teamMarkers = projectDshTeamMarkers(lines).markers
-  const markers: Array<DshContextMarker | DshTeamMarker> = [...contextMarkers, ...teamMarkers]
+  const knownMarkers = projectDshKnownMarkers(lines).markers
+  const markers: Array<DshContextMarker | DshKnownMarker> = [...contextMarkers, ...knownMarkers]
   if (markers.length === 0) return events
 
   const rawBySource = new Map<string, number>()
@@ -245,7 +245,7 @@ function projectDshContextEvents(events: Event[], lines: readonly string[], comp
     else rawBySource.set(key, index)
   })
 
-  const byFamily = new Map<string, Array<{ marker: DshContextMarker | DshTeamMarker; index: number }>>()
+  const byFamily = new Map<string, Array<{ marker: DshContextMarker | DshKnownMarker; index: number }>>()
   for (const marker of markers) {
     const key = sourceMarkerFamily(marker)
     const type = sourceMarkerType(marker)

@@ -12,6 +12,8 @@ DSH projection 只接受从官方 `@deepseek-ai/dsh@0.4.0-rc.2` 核对、并与 
 
 `approval/asked` 与 `approval/decided` 只在稳定完整源上、全会话每个审批 id 恰好配对一次、asked 先于 decided，且给出 `callId` 时能唯一匹配此前相同 callId/toolName 的 `tool/call` 后投影。输出只保留 phase 和官方闭集 outcome（`allowed-once`、`rejected`、`cancelled`、`unavailable`），不复制 id、callId、toolName 或 reason。`image/offload` 只在稳定完整源上按有序 surface 验证：每个 target 是当时仍在 surface 上的 `user/message` 或 `tool/result`，source seq 早于 offload；target 唯一，索引非空、递增、在对应 message 的 image occurrence 范围内，且没有重复或已 offload 的索引。marker 只保留原生 offload seq、target seq 与 image indexes。审批或图片事件族任一关联失效时整组继续 opaque；raw 到 marker 无法一一映射时也整组不投影。其他未知字段和错形状继续保留为 opaque raw。没有完整 surface / source 证据的 `developer/message replace` 与 source refs 继续 opaque；该 allowlist 不是 DSH parser 的替代品。
 
+DSH persistence catalog 中的 `compaction/start`、`compaction/end`、`session/end-seed` 与 `session-log-deepseek/delivery-accepted` 只接受 closed-schema 字段集合、严格 envelope、有效整数原生 seq/time 与各类型字段约束；compaction turn 只接受 session seq 或 null，end-seed 的 `inherited` 只允许省略或 literal `true`。每个事件族任一记录错形状时整族保持 opaque。投影只保留 type 与原生 seq，不携带 compaction ID、source command ID、error 文本、session ID、throughSeq 或 format version，也不推断压缩成功、继承结果或交付状态。`compaction/prune`、`goal/change`、`subagent/descriptor` 与 `team/task` 暂不投影：它们会影响有序 surface、包含目标/描述文本，或承载 agent/team/task 归属与状态；待补足真实嵌套 schema 和上下文关系证据后再评估。
+
 历史 DSH team roster/mailbox 记录 `team/member`、`team/message/queued`、`team/message/delivered` 已由官方 Team 投影忽略。只接受观察到的 version 2 严格形状子集：member 的 context/phase 与必要字符串字段、queued 的必要消息字段及 text content blocks、delivered 的 message/target/team ID；每种 type 中任一行带未知字段或错形状时，该 type 全组保持 opaque。marker 只保留事件 type 和原生 seq，绝不保留团队、成员、消息正文或目标 ID；queued 与 delivered 独立标记，不推断配对或送达。`team/task` 仍承载任务状态，继续 opaque；未知 content block 变体也继续 opaque。
 
 ## 比较

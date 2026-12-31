@@ -235,6 +235,10 @@ test('decodeSessionWithDiagnostics: 完整稳定 DSH 源才投影上下文标记
     { type: 'team/message/queued', seq: 6, time: 1_700_000_000_006, data: { version: 2, teamId: 'SECRET_TEAM', message: { id: 'SECRET_MESSAGE', senderId: 'SECRET_SENDER', senderName: 'SECRET_SENDER_NAME', targetId: 'SECRET_TARGET', content: [{ type: 'text', text: 'SECRET_BODY' }] } } },
     { type: 'team/message/queued', seq: 7, time: 1_700_000_000_007, data: { version: 2, teamId: 'SECRET_TEAM', unexpected: true, message: { id: 'SECRET_BAD_MESSAGE', senderId: 'SECRET_SENDER', senderName: 'SECRET_SENDER_NAME', targetId: 'SECRET_TARGET', content: [{ type: 'text', text: 'SECRET_BAD_BODY' }] } } },
     { type: 'team/message/delivered', seq: 8, time: 1_700_000_000_008, data: { version: 2, teamId: 'SECRET_TEAM', messageId: 'SECRET_MESSAGE', targetId: 'SECRET_TARGET' } },
+    { type: 'compaction/start', seq: 9, time: 1_700_000_000_009, data: { compactionId: 'SECRET_COMPACTION', turn: 1, sourceCommandId: 'SECRET_COMMAND' } },
+    { type: 'compaction/end', seq: 10, time: 1_700_000_000_010, data: { compactionId: 'SECRET_COMPACTION', turn: 1, error: 'SECRET_COMPACTION_ERROR' } },
+    { type: 'session/end-seed', seq: 11, time: 1_700_000_000_011, data: { inherited: true } },
+    { type: 'session-log-deepseek/delivery-accepted', seq: 12, time: 1_700_000_000_012, data: { sessionFormatVersion: 4, sessionId: 'SECRET_DELIVERY_SESSION', throughSeq: 11 } },
   ]
   const encoded = zstdCompressSync(Buffer.from(`${rows.map(line).join('\n')}\n`))
   writeFileSync(file, encoded)
@@ -245,11 +249,14 @@ test('decodeSessionWithDiagnostics: 完整稳定 DSH 源才投影上下文标记
   const decoded = decodeSessionWithDiagnostics(session, true)
   const projected = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected')
   assert.equal(decoded.sourceIntegrity?.complete, true)
-  assert.deepEqual(projected.map((event) => event.sourceSeq), [1, 2, 4, 5, 8])
-  assert.deepEqual(projected.map((event) => event.data['line']), ['approval/asked', 'approval/decided', 'image/offload', 'team/member', 'team/message/delivered'])
+  assert.deepEqual(projected.map((event) => event.sourceSeq), [1, 2, 4, 5, 8, 9, 10, 11, 12])
+  assert.deepEqual(projected.map((event) => event.data['line']), [
+    'approval/asked', 'approval/decided', 'image/offload', 'team/member', 'team/message/delivered',
+    'compaction/start', 'compaction/end', 'session/end-seed', 'session-log-deepseek/delivery-accepted',
+  ])
   assert.deepEqual(projected[1]?.data['outcome'], 'cancelled')
   assert.deepEqual(projected[2]?.data['targets'], [{ seq: 3, imageIndexes: [0] }])
-  assert.doesNotMatch(JSON.stringify(projected), /SECRET_APPROVAL|SECRET_REASON|SECRET_IMAGE|SECRET_TEAM|SECRET_MEMBER|SECRET_NAME|SECRET_PROVIDER|SECRET_MESSAGE|SECRET_SENDER|SECRET_TARGET|SECRET_BODY/)
+  assert.doesNotMatch(JSON.stringify(projected), /SECRET_APPROVAL|SECRET_REASON|SECRET_IMAGE|SECRET_TEAM|SECRET_MEMBER|SECRET_NAME|SECRET_PROVIDER|SECRET_MESSAGE|SECRET_SENDER|SECRET_TARGET|SECRET_BODY|SECRET_COMPACTION|SECRET_COMMAND|SECRET_COMPACTION_ERROR|SECRET_DELIVERY_SESSION/)
   const opaqueTeamRows = decoded.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'line')
   assert.equal(opaqueTeamRows.length, 2, 'malformed queued family remains opaque as a whole')
   assert.ok(opaqueTeamRows.some((event) => String(event.data['line']).includes('SECRET_BODY')))
@@ -259,7 +266,7 @@ test('decodeSessionWithDiagnostics: 完整稳定 DSH 源才投影上下文标记
   const rejected = decodeSessionWithDiagnostics(incomplete, true)
   assert.equal(rejected.sourceIntegrity?.complete, false)
   assert.equal(rejected.events.some((event) => event.kind === 'raw' && event.data['stream'] === 'dsh-schema-projected'), false)
-  assert.equal(rejected.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'line').length, 7)
+  assert.equal(rejected.events.filter((event) => event.kind === 'raw' && event.data['stream'] === 'line').length, 11)
   rmSync(dir, { recursive: true, force: true })
 })
 

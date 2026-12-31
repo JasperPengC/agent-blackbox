@@ -117,7 +117,7 @@ DSH 会话的“重试”页签按调度、启动和后续活动展示重试证�
 
 可靠性页面会在本机会话中汇总重复工具失败、未知结果和 DSH 重试记录问题，并显示扫描覆盖。每条模式都能回到原会话证据。
 
-“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影；已废弃的 DSH team roster/mailbox 记录只保留脱敏类型与原生 seq，不推断消息送达。其他未知 raw 仍计入 opaque coverage。DSH 后续出现模型活动也不代表整个任务成功。
+“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影；已废弃的 DSH team roster/mailbox 记录只保留脱敏类型与原生 seq，不推断消息送达。严格 schema 校验通过的 `compaction/start`、`compaction/end`、`session/end-seed` 与 `session-log-deepseek/delivery-accepted` 也只保留事件类型和原生 seq，不导出压缩错误、会话标识或关联数据；`compaction/prune`、`goal/change`、`subagent/descriptor` 和 `team/task` 仍作为 opaque raw 计入 coverage。其他未知 raw 也继续阻断完整 coverage。DSH 后续出现模型活动也不代表整个任务成功。
 
 真实会话没有出现某个模式时，不会被当作该模式已验证或已修复；候选版本会把真实覆盖与固定回归用例分开记录在本地验收报告中。
 
