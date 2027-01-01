@@ -35,7 +35,7 @@ jobs:
       - name: publish to npm
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          npm publish "dist-pkg/agent-blackbox-core-$VERSION.tgz" --access public
+          npm publish "./dist-pkg/agent-blackbox-core-$VERSION.tgz" --access public
       - name: create GitHub release
         uses: softprops/action-gh-release@v3
         with:
