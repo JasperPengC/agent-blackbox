@@ -48,14 +48,17 @@ test('浏览器成本对比: 未定价成本整行展示未知，已定价侧保
   assert.doesNotMatch(html, /\$0|d-up|d-down|%/)
 })
 
-test('浏览器工具瀑布: 未知与等待均有文字且不使用失败样式', () => {
+test('浏览器工具瀑布: 未知状态用中性色，等待和失败保持各自状态', () => {
   const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
   const rowFunction = source.match(/function wfRowHTML\([\s\S]*?\n\}/)![0]
   const summaryFunction = source.match(/function distinctToolSummary\([\s\S]*?\n\}/)![0]
   const context = { WF_ROW_H: 20, toolColor: () => '#123456', fmtT1: String, fmtDur: String, esc: String }
-  for (const [ok, end, label] of [[undefined, 10, '结果未标明'], [undefined, null, '等待结果'], [true, 10, '成功'], [false, 10, '失败']] as const) {
+  for (const [ok, end, label] of [[undefined, 10, '状态未知'], [undefined, null, '等待结果'], [true, 10, '成功'], [false, 10, '失败']] as const) {
     const html = runInNewContext(summaryFunction + '\n' + rowFunction + '\nwfRowHTML(0, span, 100, 100)', { ...context, span: { tool: 'shell', summary: 'ls', start: 0, end, ok } }) as string
     assert.match(html, new RegExp(label))
+    if (ok === undefined && end !== null) assert.match(html, /style="color:var\(--text-3\)" role="img" aria-label="状态未知">\?<\/span>/)
+    if (ok === false) assert.match(html, /class="wf-bar fail"/)
+    if (ok === true) assert.match(html, /style="color:#123456" role="img" aria-label="成功">✓<\/span>/)
     if (ok === false) assert.match(html, /is-fail/)
     else assert.doesNotMatch(html, /is-fail/)
   }
@@ -63,9 +66,13 @@ test('浏览器工具瀑布: 未知与等待均有文字且不使用失败样式
     ...context, span: { tool: 'exec', summary: 'exec', start: 0, end: 10, ok: undefined },
   }) as string
   assert.equal((duplicate.match(/exec/g) ?? []).length, 2, 'tool name appears once in the tooltip and once in the row label')
+  const visibleLabel = duplicate.match(/<div class="wf-label">([\s\S]*?)<\/div>/)![1]!
+  assert.match(visibleLabel, /aria-label="状态未知">\?<\/span>/)
+  assert.doesNotMatch(visibleLabel.replace(/<[^>]*>/g, ''), /状态未知/)
+  assert.match(duplicate, /exec · 状态未知 · 开始/)
 })
 
-test('浏览器事件列表: 工具名不重复显示为摘要，结果未知明确说明日志未标明', () => {
+test('浏览器事件列表: 工具名不重复显示为摘要，未知状态用简短文案', () => {
   const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
   const summaryFunction = source.match(/function distinctToolSummary\([\s\S]*?\n\}/)![0]
   const lineFunction = source.match(/function eventLine\([\s\S]*?\n\}/)![0]
@@ -77,7 +84,7 @@ test('浏览器事件列表: 工具名不重复显示为摘要，结果未知明
   const result = runInNewContext(summaryFunction + '\n' + lineFunction + '\neventLine(event)', {
     ...context, event: { agent: 'codex', kind: 'tool.result', data: { output: 'done' } },
   }) as string
-  assert.match(result, /结果未标明/)
+  assert.match(result, /状态未知/)
 })
 
 for (const ok of [true, false, undefined]) {

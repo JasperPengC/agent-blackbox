@@ -23,10 +23,10 @@ test('浏览器诊断: 截短数明确属于原始记录，未统计行数不说
   })
   assert.equal(
     elements.get('#diagnosticsSummary')!.textContent,
-    '已读取完整文件 · 原始记录 60 条（其中 9 条内容过长） · 跳过/原文保留行数未统计',
+    '读取范围：完整文件 · 原始事件：60 条（截短 9 条） · 行统计：未提供',
   )
-  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /原始记录保留在事件列表/)
-  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /前 4,000 字符/)
-  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /没有统计跳过了几行、又有几行按原文保留/)
-  assert.doesNotMatch(elements.get('#diagnosticsBody')!.innerHTML, /没有单独记录的解析问题/)
+  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /<dt>原始事件<\/dt><dd>见事件列表<\/dd>/)
+  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /<dt>单条显示上限<\/dt><dd>4,000 字符<\/dd>/)
+  assert.match(elements.get('#diagnosticsBody')!.innerHTML, /<dt>逐行统计<\/dt><dd>未提供<\/dd>/)
+  assert.doesNotMatch(elements.get('#diagnosticsBody')!.innerHTML, /这个来源没有统计/)
 })
