@@ -46,6 +46,13 @@ test('证据链接精确保留 seq；HTML 文本和 href 都转义', () => {
   assert.throws(() => evidenceHref({ ...item, seq: 1.5 }), /safe integer/)
 })
 
+test('返回但成败未记录的可靠性模式给出可理解说明', () => {
+  const html = renderPattern(pattern('unknown', 'codex', 'tool_unknown', 1, 4))
+  assert.match(html, /Codex · 工具返回但成败未记录/)
+  assert.match(html, /返回事件已读到，但日志没有可识别的成功\/失败标记/)
+  assert.match(html, /无法判断执行结果/)
+})
+
 test('比较结果将减少写成观察变化，coverage 不完整时明确不可比', () => {
   const comparison = { comparable: false, patterns: [{ runtime: 'dsh', kind: 'tool_failure', dimensions: { tool: '<bash>' }, beforeCount: 2, afterCount: 1, delta: -1, change: 'decreased' }] }
   const html = renderComparison(comparison as any)

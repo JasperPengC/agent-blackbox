@@ -33,7 +33,7 @@
 
 When an AI coding agent finishes a task, its logs are usually spread across runtime-specific local files. Replaying a tool call, checking whether a command actually failed, or finding out if the same issue appeared again can mean digging through raw logs.
 
-Blackbox turns those existing records into a replayable, inspectable event timeline. Follow a concrete event back to its session evidence, or review patterns across sessions. It does not take over your agent or guess at causes: unknown results stay unknown, and incomplete reads show their coverage limits.
+Blackbox turns those existing records into a replayable, inspectable event timeline. Follow a concrete event back to its session evidence, or review patterns across sessions. It does not take over your agent or guess at causes: when a return is recorded without a success/failure marker, it says **returned; outcome not recorded**. Incomplete reads show their coverage limits.
 
 **Local sessions → recurring issue evidence → redacted regression cases → before/after comparisons**
 
@@ -109,7 +109,7 @@ The app can independently inspect and analyze existing sessions, but it does not
 
 The replay dashboard keeps session duration, per-call tool timings, and a zoomable timeline visible. The waterfall orders calls by time, and the event inspector searches and displays structured payloads. On narrow screens, the session-comparison entry stays visible; open **Expand analysis** to reach token usage, blocking attribution, and session composition.
 
-Explicit success, explicit failure, unknown results, and calls still waiting for a response are counted separately. Failure navigation follows event sequence numbers, so events with identical timestamps remain individually addressable.
+Successful results, failed results, returns without an outcome marker, and calls still waiting for a response are counted separately. Some Codex records keep tool output but omit the exit code; those calls are shown as **returned; outcome not recorded**, not counted as success or failure. Failure navigation follows event sequence numbers, so events with identical timestamps remain individually addressable.
 
 In DSH sessions, the **Retries** tab shows scheduled, started, and subsequent-activity evidence for each retry, together with provider, delay, failure status, and session/turn/step context. It follows the replay position so future evidence stays hidden, and supports search.
 

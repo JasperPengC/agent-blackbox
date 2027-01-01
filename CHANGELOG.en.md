@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+### Fixed
+
+- Codex tool returns without an exit code are shown as “returned; outcome not recorded,” without a question mark or a prominent “0 successes.” Plain JSON output is no longer treated as exit-status metadata.
+- Calls with an unrecorded outcome retain their tool-category color; red is reserved for explicit failures, and the status text still says the outcome was not recorded.
+- Tool counts distinguish recorded outcomes from calls still waiting for a result. Diagnostics separate oversized records and unmeasured lines from actual parse issues.
+- Agent cards no longer present thinking narration as progress or repeat tool names and Markdown markers.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

@@ -53,14 +53,15 @@ function mapItem(item: Json, phase: 'started' | 'completed', emit: Emit): boolea
         emit(draft)
         return true
       }
-      const exitCode = asNum(item['exitCode'], 0)
+      const rawExitCode = item['exitCode']
+      const exitCode = typeof rawExitCode === 'number' && Number.isInteger(rawExitCode) ? rawExitCode : undefined
       const draft: Draft = {
         kind: 'tool.result',
         data: {
-          ok: exitCode === 0,
+          ...(exitCode === undefined ? {} : { ok: exitCode === 0 }),
           output: asStr(item['aggregatedOutput'] ?? item['output']),
           ms: asNum(item['durationMs']),
-          ...(exitCode !== 0 ? { error: `exit ${exitCode}` } : {}),
+          ...(exitCode !== undefined && exitCode !== 0 ? { error: `exit ${exitCode}` } : {}),
         },
       }
       if (id) draft.call = id

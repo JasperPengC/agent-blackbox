@@ -147,7 +147,7 @@ export function renderEvent(e: Event, p: Paint, t0 = 0): string {
       detail = `${str('tool')} · ${str('summary')}`
       break
     case 'tool.result':
-      detail = `${d['ok'] === true ? '成功' : d['ok'] === false ? '失败' : '未知'} · ${clipTo(str('output'), 70)}`
+      detail = `${d['ok'] === true ? '成功' : d['ok'] === false ? '失败' : '已返回（成败未记录）'} · ${clipTo(str('output'), 70)}`
       break
     case 'message.agent':
     case 'message.user':
@@ -489,7 +489,7 @@ export function renderStats(r: StatsReport, p: Paint, width = 0): string {
     rule('工具耗时 Top')
     for (const t of r.tools.slice(0, 8)) {
       const fail = t.fails > 0 ? p.red(` ✗${t.fails}`) : ''
-      const unknown = t.unknowns > 0 ? p.yellow(` 未知 ${t.unknowns}`) : ''
+      const unknown = t.unknowns > 0 ? p.gray(` 已返回但成败未记录 ${t.unknowns}`) : ''
       const pending = t.pending
       out.push(
         `  ${pad(t.tool, 18)} ${p.bold(pad(String(t.calls) + ' 次', 8))}${fail}${unknown}${pending > 0 ? p.gray(` 等待 ${pending}`) : ''} ${p.gray('合计')} ${pad(fmtDur(t.totalMs), 9)} ${p.gray('均值')} ${fmtDur(t.avgMs)}`,
@@ -530,7 +530,7 @@ export function renderStats(r: StatsReport, p: Paint, width = 0): string {
 
   rule('合计')
   out.push(
-    `  工具 ${r.totals.toolCalls} 次（成功 ${r.totals.toolSuccesses} · 失败 ${r.totals.toolFails} · 未知 ${r.totals.toolUnknowns} · 等待 ${r.totals.toolPending}） · ` +
+    `  工具 ${r.totals.toolCalls} 次（成功 ${r.totals.toolSuccesses} · 失败 ${r.totals.toolFails} · 已返回但成败未记录 ${r.totals.toolUnknowns} · 等待返回 ${r.totals.toolPending}） · ` +
       `token ${fmtTokens(r.totals.tokens.in)}↑ ${fmtTokens(r.totals.tokens.out)}↓ · ` +
       `成本 ${p.bold(fmtUsd(r.totals.costUsd))}`,
   )
