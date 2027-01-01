@@ -1,184 +1,205 @@
 # agent-blackbox
 
-[English](README.en.md) · 中文
+<p align="center"><strong>AI 编程会话的本地飞行记录仪</strong></p>
+<p align="center">回看 agent 做了什么，定位问题发生在哪里，把观察到的问题保存成脱敏结构用例，再比较之后的变化。</p>
 
-AI 编程 agent 的飞行记录仪：读取各 runtime 已经写在本地的会话日志，重建为可回放、
-可检查、可对比的事件时间线。所有处理都在本机完成，无网络请求、无遥测。
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#macos-独立应用本机实验版">macOS 应用</a> ·
+  <a href="#你可以用它做什么">功能</a> ·
+  <a href="#支持的数据源">支持范围</a> ·
+  <a href="#dsh-插件">DSH 插件</a> ·
+  <a href="#隐私与限制">隐私与限制</a>
+</p>
 
-[![CI](https://github.com/JasperPengC/agent-blackbox/actions/workflows/ci.yml/badge.svg)](https://github.com/JasperPengC/agent-blackbox/actions/workflows/ci.yml)
-![license](https://img.shields.io/badge/license-MIT-green)
-![node](https://img.shields.io/badge/node-%E2%89%A522.19-339933)
-![runtime deps](https://img.shields.io/badge/runtime%20dependencies-0-blue)
+<p align="center">
+  <a href="README.en.md">English</a> · 中文
+</p>
 
-![面板回放：时间轴、工具瀑布与事件检查器](docs/playback-dark.gif)
+<p align="center">
+  <a href="https://github.com/JasperPengC/agent-blackbox/actions/workflows/ci.yml"><img src="https://github.com/JasperPengC/agent-blackbox/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/agent-blackbox-core"><img src="https://img.shields.io/npm/v/agent-blackbox-core?color=cb3837" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
+  <img src="https://img.shields.io/badge/node-%E2%89%A522.19-339933" alt="Node.js 22.19 or later">
+  <img src="https://img.shields.io/badge/runtime%20dependencies-0-blue" alt="Zero runtime dependencies">
+</p>
 
-<sub>暗色主题 · 4× 回放 · 合成会话 · [亮色录屏](docs/playback-light.gif) · 网速慢可以看[静态截图](docs/light.png)</sub>
+<p align="center">
+  <img src="docs/playback-dark.gif" alt="agent-blackbox 回放会话时间线、工具调用与事件详情">
+</p>
+<p align="center"><sub>合成多 agent 会话 · <a href="docs/playback-light.gif">查看亮色录屏</a> · <a href="docs/retry-evidence-dark.png">重试证据截图</a> · <a href="docs/reliability-patterns-dark.png">可靠性页面截图</a></sub></p>
 
-当前核心版本 **v0.2.1**，npm 包名为 **`agent-blackbox-core`**。功能、复现命令与验收证据见
-[v0.2.0 验收记录](docs/releases/v0.2.0-acceptance.md)；DSH 插件在独立仓库发版。
+## 为什么需要 Blackbox
 
-## 功能
+AI 编程 agent 结束一个任务后，日志往往散落在不同 runtime 的本地目录里。要复盘一次调用、确认工具到底成功还是失败，或者判断同类问题是否反复出现，通常得在原始日志中来回翻找。
 
-**回放**
-- 时间轴缩放、框选、0.25×–8× 播放；焦点跟随自动跳过空闲并追踪当前工具 / 事件 / agent
-- 工具瀑布（按耗时着色）与事件检查器（搜索、类型筛选、完整 payload）
-- 回放时事件与工具随播放头逐步揭示，不会一次性铺满整窗
-- 工具成功 / 失败 / 未知与等待结果分别计数；首次、上一个、下一个失败直接打开事件详情
-- 解析诊断展示丢弃行、降级保留、raw 与截断事件，以及完整文件 / 尾部窗口的读取范围
+Blackbox 把这些已有会话记录整理成可回放、可检查的事件时间线。你可以从一条具体事件看完整上下文，也可以跨会话查看重复模式。它不需要接管 agent，也不替你猜测原因：结果未知时就显示未知，证据不完整时就标出覆盖边界。
 
-**分析**
-- 会话总览：事件、时长、工具成功率、token、成本排行
-- 双会话对比：指标差值、工具构成、最慢调用
-- 多 agent：DSH 子 agent 会话合并进父时间线，独立 lane 与 token 归因
+**本地会话 → 重复问题证据 → 脱敏回归用例 → 前后变化对比**
 
-**其他**
-- 多 runtime、深色 / 浅色主题、键盘优先、WCAG 2.1 AA 对比度审计
-- 零运行时依赖（只用 Node 内置模块）
+**它适合想回答这些问题的人：**
 
-![会话总览与成本排行](docs/overview.png)
-![两个会话对比](docs/compare.png)
-
-## 支持的 runtime
-
-| Runtime | 数据来源 | 状态 |
-| --- | --- | --- |
-| DeepSeek Harness (DSH) | `~/.dsh/sessions/`（`.zstd`） | 稳定 |
-| Claude Code | `~/.claude/projects/`（`.jsonl`） | 稳定 |
-| Codex | `~/.codex/sessions/`（`.jsonl`） | 稳定 |
-| ACP | agent-client-protocol 日志 | 实验性 |
-| 录制 NDJSON | `blackbox record` 输出 | 稳定 |
+- 这次 agent 具体调用了什么，工具结果是什么，问题从哪个事件开始？
+- 失败、等待和未知结果分别有多少？这条 DSH 重试后记录到了什么活动？
+- 这个问题是否在多个会话中再次出现？修改后，记录到的次数有没有变化？
 
 ## 快速开始
 
-需要 Node.js ≥ 22.19。通过 npm 安装核心工具：
+需要 Node.js ≥ 22.19。安装核心 CLI 和本地 Web 界面：
 
-```bash
+~~~bash
 npm install -g agent-blackbox-core
 blackbox demo --ui
-```
+~~~
 
-也可运行 `npx agent-blackbox-core demo --ui`。npm 上不带 `-core` 的 `agent-blackbox`
-属于另一个项目；两者均使用 `blackbox` 命令，同时使用时请通过完整 npm 包名运行。
+这会打开合成示例，不会调用模型。想看自己的会话：
 
-DSH 插件内的仪表盘、总览与对比默认即时跟随宿主明暗主题，不继承独立页面保存的手动主题。
+~~~bash
+blackbox live
+blackbox sessions
+~~~
 
-也可从源码运行；源码由 Node 类型擦除直接执行，无需手动构建：
+`live` 跟随最近的本机会话；`sessions` 列出已发现会话。也可以用会话 ID 前缀打开历史记录：
 
-```bash
-git clone https://github.com/JasperPengC/agent-blackbox.git
-cd agent-blackbox
-npm install
+~~~bash
+blackbox ui <会话ID前缀>
+~~~
 
-npm run demo:ui              # 合成数据，浏览器打开
-npm run demo                 # 合成数据，终端回放
-node src/cli.ts sessions     # 列出本机会话
-node src/cli.ts ui <文件>    # 打开指定会话
-node src/cli.ts live         # 实时跟随最新会话
-node src/cli.ts overview     # 终端成本排行
-node src/cli.ts stats fixtures/reliability-demo.ndjson # 结果三态与解析问题样例
-```
+不想全局安装时：
 
-## v0.2.0：统计可信度与失败排查
+~~~bash
+npx agent-blackbox-core demo --ui
+~~~
 
-- `tool.result.data.ok` 只有 `true` / `false` 才表示明确成功 / 失败；缺失或类型错误为未知。
-  Codex 根据结构化错误、退出码或标准执行结果头判定，正文出现 `error` 不自动算失败。
-  尚无返回的调用单列为等待结果；成功率 = 成功 /（成功 + 失败），排除未知与等待。
-  调用与返回按 `session` / `call` 配对，不同会话可复用 call ID；工具跨度携带 `session`，
-  CLI 与 API 的等待计数均来自投影中的开放调用。
-- 成本依赖本地价格表。对比中缺价的一侧显示“未知”，任一侧缺价时成本差额与百分比
-  不计算（API 的 `deltas.cost` 为 `null`）；已定价的真实零成本仍可比较。
-- `/api/meta` 的 `coverage` 是 `full` / `tail`，仅说明本次文件字节读取范围；
-  `diagnostics` 包含 `skippedLines`（丢弃）、`salvagedLines`（降级为 raw）、
-  `rawEvents`、`truncatedEvents` 与最多 20 条带文件行号的 `issues`。
-  NDJSON 实时追加累计计数，半行补全前不计坏行，重复读取不重复累计。
-  原生适配器的前两项为 `null`，界面显示“行损失未计量”；完整文件不保证所有上游信息已保留。
-  raw 内容截断会显示标记。警告不阻止正常事件回放，切换会话清空旧诊断。
-- 底栏和详情抽屉的“首次失败 / 上一个 / 下一个”按钮按 `seq` 导航，只包含 `error`
-  和明确 `ok:false` 的工具返回；未知结果不进入失败集合。同时间戳的失败逐一定位，
-  点击时暂停播放并显示详情，首尾不循环；按钮支持 Tab 与 Enter，边界按钮禁用。
-  暂停且不跟随后，实时追加仍更新当前时刻的统计并保留已选失败详情；原生重建清除旧游标。
-- `GET /api/failures?direction=first` 返回 `{ count, index, event }`（`index` 从 0 开始）。
-  `direction=next&seq=4` 与 `direction=previous&seq=5` 严格按序号前后查找；
-  无目标时 `index` / `event` 为 `null`。非法方向、不符合安全非负整数要求的 `seq` 或前后导航缺少
-  `seq` 返回 400。支持与 `/api/meta` 相同的 `file` / `full=1` 会话参数，无需下载全部 payload。
-- 事件 envelope 仍为 schema v1，共 **17 种事件**。NDJSON 查询的 `seq` 按文件接纳顺序
-  从 0 连续分配安全整数，冷读与实时追加一致，源序号的大小或间隔不影响查询序号。
-  空行、丢弃行和未完成的半行不占序号；查询 `seq` 与源值不同时，可选 `sourceSeq`
-  保留源序号，降级原行没有有效源序号时为 `null`。原始文件保持只读。
+npm 安装包名是 **agent-blackbox-core**，安装后运行 **blackbox** 命令。
 
-![统计可信度、解析诊断与失败导航（暗色）](docs/reliability-dark.png)
+## macOS 独立应用（本机实验版）
 
-[亮色](docs/reliability-light.png) · [窄屏暗色](docs/reliability-narrow.png) · [窄屏亮色](docs/reliability-narrow-light.png) ·
-[失败详情](docs/reliability-failure.png) · [未知成本比较](docs/reliability-compare.png)
+仓库包含一个原生 macOS 外壳，可在独立窗口打开现有 Blackbox 界面。它是供本机试用的实验构建，不是面向公开分发的 Developer ID 签名、公证版。需要 macOS 14 或更新版本、Swift 工具链、Node.js 与 npm；在仓库根目录运行：
+
+~~~bash
+./script/build_and_run.sh --build-only
+~~~
+
+`--build-only` 构建并校验仓库内的 `.app`，不会启动应用、关闭现有预览或替换 `/Applications` 中的副本。`--verify` 会启动构建结果并检查本机服务；`--install` 会把它复制到 `/Applications/Agent Blackbox.app` 后启动。`--verify` 和 `--install` 都会先关闭由本脚本管理的现有本机应用实例；`--install` 还会替换 `/Applications/Agent Blackbox.app`。应用内服务只监听 `127.0.0.1`。
+
+要在不打开第二个应用窗口、不停止现有预览的情况下验证 sidecar 启停和端口回收，先运行 `--build-only`，再运行：
+
+~~~bash
+bash script/accept-macos-lifecycle.sh
+~~~
+
+该检查用临时会话目录和缓存目录启动实际打包的 Node sidecar，验证 READY、健康响应、应用终止回调、优雅停止与端口释放；它不会读取真实会话，也不模拟真实 GUI 窗口事件。
+
+要安装到“应用程序”目录，运行：
+
+~~~bash
+./script/build_and_run.sh --install
+~~~
+
+会话目录按以下顺序解析：应用内显式选择、继承的 `DSH_SESSIONS_DIR`、继承的 `DSH_HOME/sessions/`、DSH NEXT 保存的 home 下的 `sessions/`、继承的 `DSH_DESKTOP_NEXT_HOME/sessions/`，最后是 `~/.dsh/sessions/`。应用只读解析 `~/Library/Application Support/DSH NEXT/home/desktop-next-location.json` 中的绝对路径 `home` 字段；文件缺失或无效时才使用 `DSH_DESKTOP_NEXT_HOME`。DSH NEXT 的 `desktop-next-last-home.json` 只记录上次启动目录，不是当前目录设置，应用不会读取它。应用在窗口顶部“更改目录…”中可改选一个 `sessions/` 目录或 DSH home 目录；应用自己的选择保存在 `~/Library/Application Support/AgentBlackbox/settings.json`，与 DSH 数据分开。Finder 启动不会读取 shell 配置来补上环境变量。应用缓存写在 `~/Library/Caches/AgentBlackbox/`，不会写入 DSH 目录。
+
+应用只读取所选 DSH 会话目录中的会话记录，以及上述单个 DSH NEXT home 路径指针；指针必须是当前用户拥有的私有普通文件，且路径必须是绝对路径并指向现存的真实目录。应用不读取 DSH provider 凭据、模型设置、插件设置、定价文件或其他 profile 文件，也不修改 DSH NEXT 设置、DSH profile、会话或其他文件。目录不可读时，窗口会显示恢复提示，可重新选择目录。自动更新目前未启用；Developer ID 签名、公证流程和更新源尚未就绪，本机脚本使用的 ad-hoc 签名只供本地实验。
+
+因此它可以独立查看和分析已有会话，但不负责启动 agent、登录账号或管理 DSH runtime/profile；这部分仍由 DSH 提供。
+
+## 你可以用它做什么
+
+### 1. 回放一次会话，找到具体事件
+
+回放区保留会话时长、工具调用耗时和可缩放时间轴；工具瀑布按时间展示每次调用，事件检查器可以搜索并查看结构化 payload。窄屏下会话对比入口仍可见，Token 曲线、阻塞归因与会话构成可从“展开分析”访问。
+
+明确成功、明确失败、结果未知和仍在等待返回会分开统计。失败导航按事件序号逐条定位，即使多个事件拥有相同时间戳也不会跳错。
+
+DSH 会话的“重试”页签按调度、启动和后续活动展示重试证据，可查看 provider、等待时间、失败状态与 session/turn/step 上下文。列表跟随回放位置隐藏尚未发生的后续证据，也支持搜索定位。
+
+<p align="center"><a href="docs/retry-evidence-dark.png"><img width="900" src="docs/retry-evidence-dark.png" alt="合成 DSH 重试记录的调度、启动和后续活动证据"></a></p>
+<p align="center"><sub>合成 DSH 重试记录；后续活动只表示观察到证据，不代表任务成功。</sub></p>
+
+### 2. 看清重复问题与证据边界
+
+可靠性页面会在本机会话中汇总重复工具失败、未知结果和 DSH 重试记录问题，并显示扫描覆盖。每条模式都能回到原会话证据。
+
+<p align="center"><a href="docs/reliability-patterns-dark.png"><img width="900" src="docs/reliability-patterns-dark.png" alt="可靠性模式扫描页面及本机覆盖状态"></a></p>
+<p align="center"><sub>合成单会话示例 · 页面同时显示扫描覆盖与回归比较入口。</sub></p>
+
+“没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影。通过闭合 schema 校验的 DSH catalog marker（包括 compaction 生命周期与 prune、goal change、subagent descriptor、team task、session end-seed 和 delivery acknowledgement，以及历史 team roster/mailbox）也只保留事件类型和原生 seq。嵌套对象按字段白名单完整校验，同一事件 type 任一记录错形状就整类不投影；`compaction/prune` 还要求 shadowed span 与当前 surface 一致，并由紧邻的 replace 事件按 range 和 `sourceEventSeqs` 引用该 span。投影不会带出目标、描述、身份、消息、错误等敏感 payload，也不推断压缩、goal、task 或消息送达结果。未知或关系不完整的 raw 继续计入 opaque coverage。真实生产日志目前仍没有符合正例标准的 retry-positive 会话；受控 DSH 样本不能替代这项真实覆盖。DSH 后续出现模型活动也不代表整个任务成功。
+
+截至 2027-01-01 的候选验收，DSH 专项可靠性扫描在 worker 中完整读取了 101 个本地会话：101 个完整、raw 9,170、opaque/truncated/decoder/source-integrity 均为 0；本机用时约 81 秒。这个专项扫描不改变普通会话浏览的大文件尾读策略，也不代表“所有 runtime”扫描中未扫描的会话已覆盖。
+
+真实会话没有出现某个模式时，不会被当作该模式已验证或已修复；候选版本会把真实覆盖与固定回归用例分开记录在本地验收报告中。
+
+### 3. 把发现变成可复验的本地回归
+
+可以从一条已发现的会话事件保存脱敏分类用例，再离线验证 Blackbox 对这段结构证据的分类：
+
+~~~bash
+blackbox case capture --file <会话文件> --seq <Blackbox序号> --out <用例.json>
+blackbox case verify <用例.json>
+~~~
+
+也可以导出匿名快照，比较两个版本或两次实现的观察计数：
+
+~~~bash
+blackbox reliability snapshot --out <之前.json>
+blackbox reliability snapshot --out <当前.json>
+blackbox reliability compare --before <之前.json> --after <当前.json> --same-session-set --fail-on-increase
+~~~
+
+比较只说明记录数量的变化，不推断根因或自动宣称修复。快照只保留匿名聚合计数，无法证明两份快照来自同一批会话；比较前必须确认并传入 `--same-session-set`（网页中勾选同一批会话确认项）。`--fail-on-increase` 在覆盖完整、相同且已确认会话集合后，发现增长时返回 1；coverage 不可比或未确认会话集合时返回 2，避免把缺失数据或不同数据集当作改善。
+
+快照 schema 版本也必须兼容。当前比较器使用 schema v3，拒绝旧 schema v1/v2；升级后请重新导出同一 schema 下的 baseline 和 candidate。会话集合确认不能绕过格式或 coverage 门禁。
+
+## 支持的数据源
+
+| 来源 | 本地记录 | 支持情况 |
+| --- | --- | --- |
+| DeepSeek Harness (DSH) | `~/.dsh/sessions/`，Zstandard 会话文件 | 支持，另有独立插件；可用 `DSH_SESSIONS_DIR` 覆盖，或将 `DSH_HOME` 指向含 `sessions/` 的目录 |
+| Claude Code | `~/.claude/projects/`，JSONL | 支持 |
+| Codex | `~/.codex/sessions/`，JSONL | 支持 |
+| ACP | Agent Client Protocol 日志 | 实验性 |
+| Blackbox NDJSON | `record` / `ingest` 生成的事件流 | 支持 |
+
+Blackbox 读取 runtime 已经写下的本地记录，不要求为受支持的原生会话接入额外 SDK。兼容性说明的是适配器支持范围；单次扫描实际读到多少仍以报告中的 coverage 为准。
 
 ## DSH 插件
 
+如果你主要在 DSH 里工作，可以把 Blackbox 作为侧栏与主面板插件安装：
+
 [![npm](https://img.shields.io/npm/v/dsh-agent-blackbox?label=npm&color=4f7cff)](https://www.npmjs.com/package/dsh-agent-blackbox)
 
-```bash
+~~~bash
 dsh plugin --profile desktop add dsh-agent-blackbox
-```
+~~~
 
-重启 DSH 后侧栏出现 *Blackbox*，主区可打开整屏面板；也可以在 DSH 的
-「设置 → 插件市场」里搜索 `agent-blackbox` 安装（已收录：
-[dsh-plugin.org](https://dsh-plugin.org/zh/plugins/jasperpengc/dsh-agent-blackbox)）。
-dshmarket 目录同样有收录：
-[awesome-dsh-plugin.com](https://awesome-dsh-plugin.com/p/JasperPengC/dsh-agent-blackbox/)。
-插件源码与发版在 [dsh-agent-blackbox](https://github.com/JasperPengC/dsh-agent-blackbox)。
+重启 DSH 后即可从侧栏打开。插件独立发布，npm 包名为 **dsh-agent-blackbox**；核心 CLI 的 npm 包名仍为 **agent-blackbox-core**。DSH runtime 支持范围与逐版本验收状态见[插件 README](integrations/dsh-plugin/README.md)，也可查看[插件仓库](https://github.com/JasperPengC/dsh-agent-blackbox)或[插件市场](https://dsh-plugin.org/zh/plugins/jasperpengc/dsh-agent-blackbox)。
 
-## 实现
+## 隐私与限制
 
-- **事件溯源**：任意时刻状态 = 对前缀事件的 fold；检查点让 seek 与事件总数无关
-- **适配器**：DSH / Claude Code / Codex / ACP / NDJSON → 统一事件模型（17 种事件）
-- **索引**：按间隔建检查点、落盘缓存；NDJSON 增量追加，原生会话变化后重新解码建索引；HTTP API + 原生 JS 渲染
+- 本地读取会话文件，不修改源日志；不发送网络请求、不做遥测，也不需要账号。
+- 脱敏 case 不包含会话路径、session ID、正文或工具参数；离线 verify 不会运行 agent 或模型。
+- 匿名 snapshot 仅保存稳定模式指纹、允许字段、计数和 coverage；网页导入的 snapshot 在浏览器本地读取。
+- 缓存和本地价格数据位于 `~/.dsh/blackbox/`；可以运行 `blackbox cache --clear` 清理缓存。
+- 超过 24 MB 的原生会话默认读取尾部 8 MB；在界面可请求完整读取。未读取范围不会被当成零问题。
+- 暂不支持 OpenCode / Pi 会话格式；Claude Code sidechain 不会聚合为独立 agent lane。
 
-## 性能
+## 开发与项目资料
 
-以下为 v0.1.0 留存样本：Intel Mac（Core i7-10700 @ 2.90 GHz，macOS 14.8.9）、
-Node 24.18、Chrome 155，合成 fixture 与 47 MB 会话实测。
-v0.2.0 的同机基线与最终样本见 [验收记录](docs/releases/v0.2.0-acceptance.md)，不据单次样本推断普遍性能改善。
+从源码体验：
 
-| 指标 | 数值 |
-| --- | --- |
-| 首次内容绘制 | 104–108 ms |
-| 首屏数据（缓存命中） | 225–315 ms |
-| 首屏数据（冷启动，47 MB 会话） | 2.0–2.4 s |
-| 回放帧时间 | 中位 17 ms / p95 17 ms |
-| 10 万事件建索引 | 129–132 ms |
-| seek（有检查点） | 中位 80 µs / p95 145 µs / 最大 323 µs |
-| 无检查点 seek | 20.6–21.8 ms |
+~~~bash
+git clone https://github.com/JasperPengC/agent-blackbox.git
+cd agent-blackbox
+npm install
+npm run demo:ui
+~~~
 
-`npm run bench` 复现索引与 seek 数字；`npm run perf` 测量首屏绘制。
+更多资料：
 
-## 数据与隐私
+- [v0.2.1 核心发布说明](docs/releases/v0.2.1.md)
+- [本地证据到回归验收记录](docs/acceptance/evidence-regression/acceptance.md)
+- [变更日志](CHANGELOG.md)
+- [贡献指南](CONTRIBUTING.md) · [安全政策](SECURITY.md)
+- [独立 DSH 插件](https://github.com/JasperPengC/dsh-agent-blackbox)
 
-- 只读本地会话文件，不修改原文件
-- 无网络请求、无遥测、无账号
-- 缓存与价格表位于 `~/.dsh/blackbox/`，`blackbox cache --clear` 可清理
-- 成本依赖本地 `pricing.json`；未知模型不计入成本合计，并在界面标注
-
-## 已知限制
-
-- 暂不支持 OpenCode / Pi 会话格式
-- 原生会话超过 24 MB 默认读取尾部 8 MB；可用界面“加载全部”或 `full=1` 请求完整文件。
-  尾部模式不会合并窗口外的子 agent 目录；读取范围与上游信息保留程度是不同概念
-- 原生会话变化后重新解码所选文件范围并重建索引，刷新会关闭旧事件详情。
-  原地重写若事件数、时长、失败数和诊断摘要均未改变，需手动刷新页面
-- Claude Code 的 sidechain 事件暂未聚合为独立 lane
-- 插件目前针对 DSH 验证；其他编辑器可用独立服务模式
-
-## 相关仓库
-
-- [dsh-agent-blackbox](https://github.com/JasperPengC/dsh-agent-blackbox) — DSH 插件（npm `dsh-agent-blackbox`）
-
-## 参与贡献
-
-欢迎 issue 和 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题见 [SECURITY.md](SECURITY.md)。
-
-## 社区
-
-本项目在 [LINUX DO](https://linux.do) 社区推广。
-
-## 许可证
-
-MIT，见 [LICENSE](LICENSE)。
+**[MIT License](LICENSE)** · 欢迎提交 issue 和 pull request。

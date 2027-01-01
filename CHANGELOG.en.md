@@ -7,6 +7,29 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 [中文](CHANGELOG.md) · English
 
+## [Unreleased]
+
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- A DSH retry-diagnostics tab shows scheduled, started, and subsequent assistant activity, preserves retry context, and filters out evidence beyond the current replay position.
+- A reliability page groups cross-session tool failures, unknown results, and DSH retry record issues with exact event links and scan coverage.
+- `blackbox case capture/verify` saves strictly redacted structural classification cases with mode 0600; offline verification never runs an agent.
+- `blackbox reliability snapshot/compare` exports schema v3 anonymous snapshots with separate raw, opaque raw, and DSH source-integrity counts. Comparisons require confirmation of the same session set and block the regression gate when coverage is incomparable.
+- The current comparator rejects schema v1/v2 snapshots; cross-version acceptance must audit legacy raw coverage explicitly instead of silently treating an old snapshot as v3.
+- Explicitly marked DSH internal telemetry after retry start no longer suppresses the provisional “no activity observed through the current record” signal; unknown raw events, truncation, and decoder issues still suppress it. Acceptance distinguishes real-session coverage from fixed regression fixtures when no real positive sample exists.
+- The DSH adapter projects only schema-validated compaction-summary model calls and tool-registry `developer/message` append metadata without message bodies. Replace operations, source references, unknown fields and malformed events remain opaque raw, so incomplete coverage still blocks comparison.
+- `model/selection` is projected only after strict official-schema validation as a redacted route-choice marker with its native sequence. Provider/model values are omitted, and the marker is not treated as a request or post-retry agent activity; malformed and unknown structures remain opaque raw.
+- DSH approval and image-offload events are projected only after pairing and ordered-surface checks on a stable complete source. Deprecated team roster/mailbox records retain only redacted types and native seqs; message bodies are discarded, and queued/delivered pairing is never inferred. Strict marker projection now also covers `compaction/prune`, `goal/change`, `subagent/descriptor`, and `team/task`: closed schemas validate nested fields, and any malformed row rejects that entire event type. Prune additionally requires its shadowed span to match the current surface and an immediately adjacent replace with `sourceEventSeqs` to cite that span. Markers retain only type and seq and discard sensitive payloads. Unknown structures remain opaque, and production retry-positive evidence is still missing; a controlled positive cannot replace it.
+- DSH zstd coverage detects stray bytes before or after frames, incomplete frames, and files that change during a scan; an incomplete or unstable full source blocks snapshot comparison.
+- The DSH-specific reliability scan reads complete sessions in a background worker for coverage checks. Ordinary session browsing keeps the large-file tail fast path, and sources that do not reach a stable EOF still block complete coverage.
+- The page downloads redacted cases and anonymous snapshots and compares selected snapshots locally in the browser.
+- The DSH session switcher now pages through the full session list so older retry sessions are not hidden by a global 300-item cap. The plugin manifest declares an open `engines.dsh: >=0.2.0-rc.2` floor and an optional `peerDependencies: *`; the host supplies DSH runtime, so npm should not resolve the prerelease-only peer during installation. The host installation floor stays separate from per-version acceptance evidence. The desktop DSH NEXT `0.3.0-rc.3`, official RC2, and alpha `0.4.1-alpha.1` evidence and its limits are listed in the plugin README; the open range does not mean future versions have all passed. Production logs still lack a real retry-positive sample.
+- When the DSH host changes themes, an already-visible theme tooltip now updates immediately.
+- A live refresh or completed snapshot index now restores the tool waterfall when calls arrive. Narrow layouts keep the session-comparison entry and provide an expandable analysis rail for token usage, blocking attribution, and session composition; the replay footer reserves room for the timeline.
+- The panel rail adapts to viewport width. On narrow screens the event inspector becomes a drawer, and reliability and retry cards reflow to avoid horizontal overflow.
+
 ## [0.2.1] - 2026-12-05
 
 ### Fixed

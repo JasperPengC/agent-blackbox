@@ -97,3 +97,39 @@ test('HTTP 查询 seq：极大源 seq 后的 first/next/previous 都可用，合
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('HTTP events seq 深链：同一时间戳仍按精确 seq 返回单条事件并严格拒绝非法序号', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bb-event-seq-'))
+  const file = join(dir, 'synthetic.ndjson')
+  writeFileSync(file, encode([
+    { ...row(0, 'error', 'first at same time'), t: 1000 },
+    { ...row(1, 'checkpoint', 'second at same time'), t: 1000 },
+  ]))
+  const router = createRouter({ file, follow: false })
+  const server = createServer(router.handle)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as { port: number }
+  const get = (path: string) => fetch(`http://127.0.0.1:${address.port}${path}`, { signal: AbortSignal.timeout(3000) })
+  try {
+    for (const [seq, expectedMessage] of [[0, 'first at same time'], [1, 'second at same time']] as const) {
+      const response = await get(`/api/events?seq=${seq}`)
+      assert.equal(response.status, 200)
+      const result = await response.json()
+      assert.equal(result.event.seq, seq)
+      assert.equal(result.event.t, 1000)
+      assert.equal(result.event.data.message, expectedMessage)
+      assert.equal('events' in result, false, 'seq mode returns one exact event')
+    }
+    for (const query of [
+      'seq=', 'seq=%20', 'seq=-1', 'seq=1.0', 'seq=1e0', 'seq=00',
+      'seq=9007199254740992', 'seq=1&seq=2', 'seq=1&from=0', 'seq=1&limit=1',
+    ]) {
+      assert.equal((await get(`/api/events?${query}`)).status, 400, query)
+    }
+    assert.equal((await get('/api/events?seq=2')).status, 404, '未知序号不是空事件列表')
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

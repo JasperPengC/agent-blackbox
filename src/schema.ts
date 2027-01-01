@@ -24,6 +24,8 @@ export const KINDS = [
   'status',
   'message.user',
   'message.agent',
+  'llm.retry',
+  'llm.activity',
   'think',
   'tool.call',
   'tool.result',
@@ -79,6 +81,12 @@ export type Event = {
   data: EventData
 }
 
+/** Raw events with a schema-projected DSH marker are known metadata, not opaque payloads. */
+export function isOpaqueRawEvent(event: Pick<Event, 'kind' | 'data'>, runtime: string): boolean {
+  if (event.kind !== 'raw') return false
+  return !(runtime === 'dsh' && (event.data['stream'] === 'dsh-internal' || event.data['stream'] === 'dsh-schema-projected'))
+}
+
 /** 适配器产出的"半成品事件"：录制层会补 seq / t / run / session / agent。 */
 export type Draft = {
   kind: Kind
@@ -87,7 +95,27 @@ export type Draft = {
   call?: string
   /** 有源时间戳时填它；没有就由录制层按墙钟补齐 */
   t?: number
+  /** 来源日志序号。与录制层的 Event.seq 分开，供证据定位与复核。 */
+  sourceSeq?: number
   data?: EventData
+}
+
+export type RetryFailure = { message?: string; code?: string; status?: number }
+export type LlmRetryData = {
+  phase: 'scheduled' | 'started'
+  retryId?: string
+  retry?: number
+  maxRetries?: number
+  provider?: string
+  mode?: string
+  policyKey?: string
+  delayMs?: number
+  failure?: RetryFailure
+  source: { runtime: 'dsh'; type: string; seq?: number; turn?: number; step?: number }
+}
+export type LlmActivityData = {
+  activity: 'attempt' | 'message'
+  source: { runtime: 'dsh'; type: string; seq?: number; turn?: number; step?: number }
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -157,6 +185,8 @@ export const KIND_META: Record<Kind, { label: string; color: string; glyph: stri
   status: { label: '状态', color: '#fbbf24', glyph: '◆' },
   'message.user': { label: '用户消息', color: '#a78bfa', glyph: '👤' },
   'message.agent': { label: 'Agent 发言', color: '#c4b5fd', glyph: '🤖' },
+  'llm.retry': { label: 'LLM 重试', color: '#fb7185', glyph: '↻' },
+  'llm.activity': { label: '模型活动', color: '#38bdf8', glyph: '◌' },
   think: { label: '思考', color: '#94a3b8', glyph: '💭' },
   'tool.call': { label: '工具调用', color: '#38bdf8', glyph: '🔧' },
   'tool.result': { label: '工具返回', color: '#0ea5e9', glyph: '↩' },
@@ -234,6 +264,7 @@ export function validateEvent(x: unknown): ValidateResult {
     kind: o.kind,
     data: o.data as EventData,
   }
+  if (typeof o.sourceSeq === 'number' && Number.isSafeInteger(o.sourceSeq) && o.sourceSeq >= 0) event.sourceSeq = o.sourceSeq
   if (typeof o.call === 'string' && o.call.length > 0) event.call = o.call
   return { ok: true, event }
 }

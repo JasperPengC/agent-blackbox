@@ -15,12 +15,16 @@
  */
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
+import { dshSessionsRoot } from './dsh-paths.ts'
 
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
 export const SESSION_FILE = 'session.v4.jsonl.zstd'
+const zstdDecompressWithInfo = zstdDecompressSync as unknown as (
+  data: Buffer,
+  options: { info: true },
+) => { buffer: Buffer; engine: { bytesWritten: number } }
 
 export type SessionInfo = {
   project: string
@@ -32,7 +36,7 @@ export type SessionInfo = {
 }
 
 export function sessionsRoot(): string {
-  return process.env['DSH_SESSIONS_DIR'] ?? join(homedir(), '.dsh', 'sessions')
+  return dshSessionsRoot()
 }
 
 /** 列出所有会话（按最近修改时间倒序）。 */
@@ -85,14 +89,14 @@ export type DecodedChunk = {
 }
 
 /** 按 zstd 魔数切帧，只解完整帧。 */
-export function decodeFrames(buf: Buffer): { lines: string[]; consumed: number; partial: boolean } {
+export function decodeFrames(buf: Buffer): { lines: string[]; consumed: number; partial: boolean; leadingBytes: boolean } {
   const starts: number[] = []
   let i = 0
   while ((i = buf.indexOf(ZSTD_MAGIC, i)) !== -1) {
     starts.push(i)
     i += ZSTD_MAGIC.length
   }
-  if (starts.length === 0) return { lines: [], consumed: 0, partial: buf.length > 0 }
+  if (starts.length === 0) return { lines: [], consumed: 0, partial: buf.length > 0, leadingBytes: false }
 
   let text = ''
   let consumed = starts[0] ?? 0
@@ -103,20 +107,24 @@ export function decodeFrames(buf: Buffer): { lines: string[]; consumed: number; 
     const frame = buf.subarray(from, to)
     let chunk: string
     try {
-      chunk = zstdDecompressSync(frame).toString('utf8')
+      const decoded = zstdDecompressWithInfo(frame, { info: true })
+      if (decoded.engine.bytesWritten !== frame.length) {
+        return { lines: splitLines(text), consumed: from, partial: true, leadingBytes: starts[0] !== 0 }
+      }
+      chunk = decoded.buffer.toString('utf8')
     } catch {
       // 最后一帧没写完：停在这里，偏移量不推进，等下一轮
-      return { lines: splitLines(text), consumed: from, partial: true }
+      return { lines: splitLines(text), consumed: from, partial: true, leadingBytes: starts[0] !== 0 }
     }
     // 更隐蔽的情况：截断的帧**不报错**（解码器不校验尾部），但解出来的文本
     // 不会以换行结尾。DSH 按行写，所以"末尾没有 \n"就是没写完 —— 不消费它。
     if (last && !chunk.endsWith('\n')) {
-      return { lines: splitLines(text), consumed: from, partial: true }
+      return { lines: splitLines(text), consumed: from, partial: true, leadingBytes: starts[0] !== 0 }
     }
     text += chunk
     consumed = to
   }
-  return { lines: splitLines(text), consumed, partial: false }
+  return { lines: splitLines(text), consumed, partial: false, leadingBytes: starts[0] !== 0 }
 }
 
 function splitLines(text: string): string[] {
@@ -135,6 +143,7 @@ export class SessionTailer {
   #file: string
   #offset = 0
   #partial = false
+  #leadingBytes = false
 
   constructor(file: string, from = 0) {
     this.#file = file
@@ -178,11 +187,16 @@ export class SessionTailer {
     const decoded = decodeFrames(chunk)
     this.#offset += decoded.consumed
     this.#partial = decoded.partial
+    if (this.#offset === decoded.consumed) this.#leadingBytes = decoded.leadingBytes
     return decoded.lines
   }
 
   get waitingForFrameTail(): boolean {
     return this.#partial
+  }
+
+  get leadingBytes(): boolean {
+    return this.#leadingBytes
   }
 }
 

@@ -7,6 +7,29 @@
 
 [English](CHANGELOG.en.md) · 中文
 
+## [Unreleased]
+
+## [0.3.0] - 2027-01-01
+
+### 新增
+
+- DSH 重试诊断页签展示 scheduled、started 与后续 assistant activity，保留重试上下文并按当前回放位置过滤未来证据。
+- 可靠性页聚合跨会话工具失败、未知结果和 DSH 重试问题，并提供精确事件回链与覆盖说明。
+- `blackbox case capture/verify` 保存严格脱敏、权限 0600 的结构分类回归用例；离线复验不运行 agent。
+- `blackbox reliability snapshot/compare` 导出 schema v3 匿名快照，分别报告 raw、opaque raw 与 DSH 源完整性；比较前需确认同一会话集合，coverage 不可比时回归门禁阻断。
+- schema v1/v2 快照会被当前比较器拒绝；跨版本验收必须先明确审计旧版 raw coverage，不能静默把旧快照当成 v3。
+- DSH retry-start 后明确标记的内部遥测不再阻断“截至当前记录未观察到活动”的暂时观察；未知 raw、截断与解码问题仍阻断。真实正例缺失时，验收记录明确区分真实覆盖和固定回归用例。
+- DSH 适配器只对已验证 schema 的 compaction summary 模型调用和 tool-registry `developer/message` append 元数据做无正文投影；replace、source refs、未知字段和结构不符的事件仍保留为 opaque raw，coverage 不完整时比较继续阻断。
+- DSH `model/selection` 仅在官方 schema 严格校验后投影为脱敏路由选择标记，保留原生 seq、不复制 provider/model 值，也不作为模型请求或重试后的 agent activity；畸形及未知结构仍保留为 opaque raw。
+- DSH approval 与 image-offload 仅在稳定完整源上通过配对和有序 surface 引用校验后投影；已废弃的 team roster/mailbox 记录只保留脱敏 type 与原生 seq，不保留正文，也不推断 queued/delivered 配对。新增严格 marker 投影覆盖 `compaction/prune`、`goal/change`、`subagent/descriptor` 与 `team/task`：闭合 schema 校验嵌套字段，任何同 type 错形状行都会让整类保留 raw；prune 还需匹配当前 surface span，并由紧邻的 replace 及 `sourceEventSeqs` 引用该 span。输出只留 type 与 seq，不泄漏敏感 payload。未知结构仍计入 opaque coverage，真实生产 retry-positive 样本仍缺，不能由受控正例替代。
+- DSH zstd coverage 会检测首帧前/尾帧后的游离字节、未完成帧及文件在扫描期间变化；不完整或不稳定的全量源会阻止 snapshot comparison。
+- DSH 专项可靠性扫描在后台 worker 中全量读取会话以完成 coverage 检查；普通会话浏览仍保留大文件尾读，未能稳定读到 EOF 的源继续阻断完整 coverage。
+- 页面支持下载脱敏用例、匿名快照与浏览器本地前后比较。
+- 面板布局按视口宽度调整左栏；窄屏将事件检查器收为抽屉，并重排可靠性与重试卡片，避免主面板横向溢出。
+- DSH 会话切换器改为分页读取完整会话列表，避免较早的重试会话被全局 300 条上限隐藏；插件清单采用开放的 `engines.dsh: >=0.2.0-rc.2` 下限和 optional `peerDependencies: *`，由宿主提供 DSH runtime，避免 npm 安装解析 prerelease-only peer。宿主安装门槛与逐版本验收证据分开记录。桌面 DSH NEXT `0.3.0-rc.3`、官方 RC2 与 alpha `0.4.1-alpha.1` 的已验收范围及边界见插件 README；开放范围不代表未来版本均已通过。生产日志仍没有真实 retry-positive 样本。
+- DSH 宿主切换明暗主题时，即使主题提示已显示也立即更新提示文案。
+- 修复实时数据或快照索引补齐后工具瀑布仍被隐藏的问题；窄屏保留会话对比入口，并可展开 Token、阻塞归因和会话构成分析。扩大底部回放区以显示完整时间轴。
+
 ## [0.2.1] - 2026-12-05
 
 ### 修复

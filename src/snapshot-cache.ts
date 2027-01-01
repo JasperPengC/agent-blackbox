@@ -24,7 +24,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { cacheKey, type CacheOptions } from './event-cache.ts'
 import type { SourceSession } from './sources.ts'
 
-const SNAPSHOT_VERSION = 6 // session/call 工具配对与安全查询序号
+const SNAPSHOT_VERSION = 7 // DSH retry/activity event semantics
 const QUIET_MS = 30_000
 
 export type SnapshotQuery = {

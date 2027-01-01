@@ -187,7 +187,7 @@ function nativeFile(name: string, padding = 0): SourceSession {
   mkdirSync(join(process.env['CODEX_SESSIONS_DIR']!, '2026', '12', '05'), { recursive: true })
   const first = JSON.stringify({ type: 'session_meta', timestamp: '2026-12-05T00:00:00Z', payload: { session_id: name, cwd: '/synthetic' } }) + '\n'
   writeFileSync(file, first)
-  if (padding) appendFileSync(file, Buffer.alloc(padding, 0x0a))
+  if (padding) appendFileSync(file, Buffer.alloc(padding, 0x20))
   appendFileSync(file, 'x'.repeat(4001) + '\n')
   const old = new Date(Date.now() - 300_000)
   utimesSync(file, old, old)

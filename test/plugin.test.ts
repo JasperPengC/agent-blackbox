@@ -10,7 +10,9 @@
 
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // 插件默认会话与总览都从这几个环境变量取根目录 —— 测试指向合成数据，
@@ -88,9 +90,11 @@ async function loadHost(): Promise<{ routes: RouteDef[] }> {
 }
 
 after(async () => {
-  // 总览路由会拉起 worker：测试结束前显式回收，避免进程挂住
+  // 总览与可靠性路由会拉起 worker：测试结束前显式回收，避免进程挂住
   const { disposeOverview } = (await import('../src/overview-async.ts')) as { disposeOverview: () => void }
   disposeOverview()
+  const { disposeReliability } = (await import('../src/reliability-async.ts')) as { disposeReliability: () => void }
+  disposeReliability()
 })
 
 test('插件宿主：注册的是 /blackbox 前缀路由，且只有一个', async () => {
@@ -135,6 +139,36 @@ test('插件宿主：API 在前缀下可用（含 ?file= 切换会话）', async
   assert.match(page.body, /会话总览/)
 })
 
+test('插件宿主：可靠性页面、脚本和 API 在 DSH 前缀与已剥前缀下可用', async () => {
+  const { routes } = await loadHost()
+  const route = routes[0]!
+
+  for (const path of ['/blackbox/reliability', '/reliability']) {
+    const page = await callRoute(route, path)
+    assert.equal(page.status, 200, `${path} 应返回可靠性页面`)
+    assert.match(page.body, /可靠性模式/)
+    assert.match(page.body, /reliability\.js/)
+  }
+
+  for (const asset of ['/blackbox/reliability.js', '/blackbox/reliability-view.js', '/blackbox/reliability-comparison.js', '/blackbox/reliability-labels.js']) {
+    const res = await callRoute(route, asset)
+    assert.equal(res.status, 200, `${asset} 应返回可靠性页面依赖`)
+    assert.ok(res.body.length > 0)
+  }
+
+  let body: { loading?: boolean; report?: { coverage?: { discovered?: number } }; error?: string } = {}
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const api = await callRoute(route, '/blackbox/api/reliability?runtime=dsh&limit=20')
+    assert.equal(api.status, 200)
+    body = JSON.parse(api.body) as typeof body
+    if (body.error) assert.fail(`可靠性 API 不应返回错误：${body.error}`)
+    if (body.report) break
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  assert.ok(body.report, '可靠性 API 应完成 DSH fixture 扫描，而不只返回 loading')
+  assert.ok((body.report.coverage?.discovered ?? 0) > 0, '可靠性 API 应返回 fixture coverage')
+})
+
 test('插件宿主：/api/sessions 返回会话列表（含标题字段）', async () => {
   const { routes } = await loadHost()
   const route = routes[0]!
@@ -149,6 +183,61 @@ test('插件宿主：/api/sessions 返回会话列表（含标题字段）', asy
   }
   // 标题字段可以为 null（DSH 里没有标题的会话），但字段必须存在
   assert.ok('title' in first)
+})
+
+test('插件宿主：会话列表分页能找到最近 300 条以外的旧 DSH 会话', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bb-session-pages-'))
+  const previous = {
+    dsh: process.env['DSH_SESSIONS_DIR'],
+    claude: process.env['CLAUDE_PROJECTS_DIR'],
+    codex: process.env['CODEX_SESSIONS_DIR'],
+  }
+  try {
+    const project = join(root, 'project')
+    mkdirSync(project, { recursive: true })
+    for (let i = 0; i < 305; i++) {
+      const dir = join(project, `session-${String(i).padStart(4, '0')}`)
+      mkdirSync(dir)
+      writeFileSync(join(dir, 'session.v4.jsonl.zstd'), '')
+    }
+    const hidden = join(project, 'session-real-retry-sample')
+    mkdirSync(hidden)
+    const hiddenFile = join(hidden, 'session.v4.jsonl.zstd')
+    writeFileSync(hiddenFile, '')
+    utimesSync(hiddenFile, new Date(0), new Date(0))
+    process.env['DSH_SESSIONS_DIR'] = root
+    process.env['CLAUDE_PROJECTS_DIR'] = join(root, 'empty-claude')
+    process.env['CODEX_SESSIONS_DIR'] = join(root, 'empty-codex')
+
+    const { routes } = await loadHost()
+    const route = routes[0]!
+    const first = await callRoute(route, '/blackbox/api/sessions?limit=300&offset=0')
+    assert.equal(first.status, 200)
+    const firstBody = JSON.parse(first.body) as { sessions: Array<{ file: string }>; total: number; hasMore: boolean }
+    assert.equal(firstBody.total, 306)
+    assert.equal(firstBody.sessions.length, 300)
+    assert.equal(firstBody.hasMore, true)
+
+    const second = await callRoute(route, '/blackbox/api/sessions?limit=300&offset=300')
+    assert.equal(second.status, 200)
+    const secondBody = JSON.parse(second.body) as { sessions: Array<{ file: string }>; total: number; hasMore: boolean }
+    assert.equal(secondBody.total, 306)
+    assert.equal(secondBody.hasMore, false)
+    assert.ok(secondBody.sessions.some((session) => session.file === hiddenFile))
+
+    for (const query of ['limit=0', 'limit=1001', 'offset=-1', 'limit=1&limit=2']) {
+      const invalid = await callRoute(route, `/blackbox/api/sessions?${query}`)
+      assert.equal(invalid.status, 400, `${query} 应被拒绝`)
+    }
+  } finally {
+    if (previous.dsh === undefined) delete process.env['DSH_SESSIONS_DIR']
+    else process.env['DSH_SESSIONS_DIR'] = previous.dsh
+    if (previous.claude === undefined) delete process.env['CLAUDE_PROJECTS_DIR']
+    else process.env['CLAUDE_PROJECTS_DIR'] = previous.claude
+    if (previous.codex === undefined) delete process.env['CODEX_SESSIONS_DIR']
+    else process.env['CODEX_SESSIONS_DIR'] = previous.codex
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('插件客户端：模块 id 与包名一致，注册侧栏与主区两个面板', async () => {
@@ -210,9 +299,15 @@ test('插件清单：dsh 字段声明了 bundle patch 与 web 客户端', () => 
   const pkgPath = fileURLToPath(new URL('../integrations/dsh-plugin/package.json', import.meta.url))
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
     name: string
+    engines?: { dsh?: string }
+    peerDependencies?: Record<string, string>
+    peerDependenciesMeta?: Record<string, { optional?: boolean }>
     dsh?: { bundle?: { patch?: string }; client?: { platform?: string } }
   }
   assert.equal(pkg.name, 'dsh-agent-blackbox')
+  assert.equal(pkg.engines?.dsh, '>=0.2.0-rc.2')
+  assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], '*')
+  assert.equal(pkg.peerDependenciesMeta?.['@deepseek-ai/dsh']?.optional, true)
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh?.client?.platform, 'web')
 

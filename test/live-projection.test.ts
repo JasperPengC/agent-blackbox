@@ -62,7 +62,7 @@ async function withApp(file: string, run: (context: Record<string, any>, select:
       currentT, following: false, playing: false, focusMode: false,
       dataGen: 0, staticReq: 0, seekSeq: 0, lastSeekAt: 0, drawerData: null, lastFocus: null,
       clamp: (value: number, min: number, max: number) => Math.min(max, Math.max(min, value)),
-      performance, ensureVisible() {}, rebuildActivityTimes() {}, mark() {}, scheduleWindowEvents() {},
+      performance, ensureVisible() {}, rebuildActivityTimes() {}, applyDensity() {}, mark() {}, scheduleWindowEvents() {},
       fmtT: String, fmtDur: String,
     }
     context.failureNav = createFailureNavigation(api)
