@@ -54,9 +54,9 @@ npm run plugin:install     # 幂等，会先备份 profile
 
 ## 要求
 
-- DSH runtime `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3` 或 `0.4.0-rc.2`（与包清单一致）
-- DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在 DSH 桌面宿主实测；截至 2026-12-31，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`。alpha 包中的 approval outcome 与 image-offload projection schema 和 RC2 对应官方包逐字节一致；本地 adapter 正反用例覆盖这些 schema，但 alpha 桌面宿主未纳入本轮验收范围。Node `24.22.3` 下，隔离官方 Web profile 成功安装本地插件 tarball；未认证路由返回 401、token exchange 返回 303，认证首页和 Blackbox 可靠性路由返回 200。Chromium 中 bundled fixture 的会话指标、工具耗时瀑布、分析区、对比入口和时间轴在 1280×720 可见。隔离 DSH `0.4.0-rc.2` 桌面宿主中，DSH runtime 写入的 retry-positive 会话实际显示 1/1 retry 卡片，宿主明暗主题切换后插件同步变化；另一个含 4 次工具调用的合成演示会话显示非空瀑布和时间轴。动态本机 Codex 会话在约 526 CSS px 下仍显示非空工具瀑布和时间线，页面无横向溢出；该样本持续变化，不是受控 fixture。生产日志目前没有真实 retry-positive 样本。
-- 插件自身要求 Node.js `>=22.19`；DSH `0.4.0-rc.2` 宿主另要求 `^24.22.3 || >=26.13.1`
+- DSH runtime `>=0.2.0-rc.2 <0.3.0-0`、`0.3.0-rc.3`、`0.4.0-rc.2` 或精确版本 `0.4.1-alpha.1`（与包清单一致）
+- DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在桌面宿主实测。截至 2027-01-01，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`。在 Node `24.22.3` 下，隔离官方 alpha Web profile 安装独立插件 tarball 后，侧栏入口、Blackbox 面板与 reliability 路由均正常加载；把宿主从浅色切到深色后，面板继续显示“跟随宿主”并同步切换。alpha 桌面宿主尚未完成独立桌面实例验收。RC2 桌面宿主已验收 DSH runtime 写出的 retry-positive 会话显示 1/1 卡片、宿主主题跟随，以及约 526 CSS px 窄窗中的非空瀑布和时间线；动态窄窗样本不是受控 fixture。生产日志目前没有真实 retry-positive 样本。
+- 插件自身要求 Node.js `>=22.19`；DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1` 宿主要求 `^24.22.3 || >=26.13.1`
 
 ## 已知限制
 
