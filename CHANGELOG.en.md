@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
 
 - A DSH retry-diagnostics tab shows scheduled, started, and subsequent assistant activity, preserves retry context, and filters out evidence beyond the current replay position.

@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   release:
@@ -25,14 +26,22 @@ jobs:
           npm test
       - name: package smoke test
         run: bash scripts/verify-pack.sh
+      - name: verify release tag
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$VERSION"
       - name: build tarball
-        run: npm pack --pack-destination dist-pkg 2>/dev/null || npm pack
+        run: mkdir -p dist-pkg && npm pack --pack-destination dist-pkg
+      - name: publish to npm
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          npm publish "dist-pkg/agent-blackbox-core-$VERSION.tgz" --access public
       - name: create GitHub release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
-            agent-blackbox-*.tgz
+            dist-pkg/agent-blackbox-core-*.tgz
           body: |
             > Changes in this release: [CHANGELOG.md](CHANGELOG.md).
 
@@ -41,9 +50,3 @@ jobs:
             ```bash
             npx agent-blackbox-core demo
             ```
-      # 需要发布到 npm 时，在仓库 Secrets 里配置 NPM_TOKEN 并取消注释
-      # - name: npm publish
-      #   if: ${{ env.NODE_AUTH_TOKEN != '' }}
-      #   env:
-      #     NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      #   run: npm publish --access public

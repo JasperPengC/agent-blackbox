@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### 新增
 
 - DSH 重试诊断页签展示 scheduled、started 与后续 assistant activity，保留重试上下文并按当前回放位置过滤未来证据。
