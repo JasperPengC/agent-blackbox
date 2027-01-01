@@ -1,13 +1,14 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 import type { Event } from '../src/schema.ts'
 import { analyzeReliabilitySession, classifyToolResult, scanReliability } from '../src/reliability.ts'
-import type { Roots } from '../src/sources.ts'
-import { FULL_LOAD_LIMIT } from '../src/session-source.ts'
+import { discoverAll, type Roots } from '../src/sources.ts'
+import { decodeSessionWithDiagnostics, FULL_LOAD_LIMIT } from '../src/session-source.ts'
 import { normalizedTool, normalizedProvider, normalizedFailureCode, normalizedFailureStatus } from '../web/reliability-labels.js'
 
 const root = mkdtempSync(join(tmpdir(), 'bb-reliability-'))
@@ -336,6 +337,36 @@ test('tail覆盖单独计量，伪装成jsonl的目录计skipped', () => {
     assert.ok(report.coverage.warnings.includes('partial_tail_unread_head'))
     assert.ok(report.coverage.warnings.includes('some_sessions_unreadable'))
     assert.equal(report.patterns[0]?.occurrenceCount, 1)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('可靠性扫描完整读取 oversized DSH 会话，普通会话视图仍保留 tail 快速路径', () => {
+  const base = mkdtempSync(join(tmpdir(), 'bb-reliability-dsh-full-'))
+  try {
+    const payload = randomBytes(FULL_LOAD_LIMIT + 4 * 1024 * 1024).toString('base64')
+    const dir = join(roots(base).dsh, '--tmp-project--', 'oversized')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'session.v4.jsonl.zstd')
+    const source = [
+      JSON.stringify({ type: 'session', version: 4, id: 'oversized', createdAt: 1_000_000 }),
+      JSON.stringify({ type: 'unknown/test-event', seq: 1, time: 1_000_100, data: { payload } }),
+      '',
+    ].join('\n')
+    writeFileSync(file, zstdCompressSync(Buffer.from(source)))
+    const session = discoverAll(roots(base)).find((item) => item.file === file)
+    assert.ok(session)
+    assert.ok(session.size > FULL_LOAD_LIMIT)
+
+    const normalView = decodeSessionWithDiagnostics(session, false, 1)
+    assert.equal(normalView.sourceIntegrity?.partial, true)
+
+    const report = scanReliability({ roots: roots(base), runtime: 'dsh' })
+    assert.equal(report.coverage.scanned, 1)
+    assert.equal(report.coverage.full, 1)
+    assert.equal(report.coverage.tail, 0)
+    assert.equal(report.coverage.partial, 0)
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

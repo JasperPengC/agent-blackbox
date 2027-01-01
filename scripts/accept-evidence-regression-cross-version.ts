@@ -504,6 +504,13 @@ const candidateFullV2 = toReliabilitySnapshot(candidateFullReport)
 assert.equal(baselineFullV1.coverage.discovered, baselineAllSessions.length)
 assert.equal(candidateFullV2.coverage.discovered, candidateAllSessions.length)
 assert.equal(baselineFullV1.coverage.discovered, candidateFullV2.coverage.discovered)
+assert.equal(candidateFullV2.coverage.full, candidateAllSessions.length, '候选 DSH reliability scan 必须全读所有会话')
+assert.equal(candidateFullV2.coverage.tail, 0)
+assert.equal(candidateFullV2.coverage.partial, 0)
+assert.equal(candidateFullV2.coverage.opaqueRawEvents, 0)
+assert.equal(candidateFullV2.coverage.truncatedEvents, 0)
+assert.equal(candidateFullV2.coverage.decoderIssues, 0)
+assert.equal(candidateFullV2.coverage.sourceIntegrityIssues, 0)
 let fullOldRawEvents = 0
 let fullOldOpaqueRawEvents = 0
 const defaultSourceIntegrityIssues = sourceIntegrityIssues(baselineAllSessions, false)
@@ -526,14 +533,14 @@ const baselineFullV2 = {
     }).concat(defaultSourceIntegrityIssues > 0 ? ['source_integrity_incomplete'] : []).sort(),
   },
 }
-const fullDiagnosticComparison = compareReliabilitySnapshots(baselineFullV2, candidateFullV2, { sameSessionSet: true })
-assert.equal(fullDiagnosticComparison.comparable, false)
-assert.ok(fullDiagnosticComparison.warnings.includes('coverage_incomplete'))
-assert.ok(fullDiagnosticComparison.patterns.length > 0)
+const defaultPolicyComparison = compareReliabilitySnapshots(baselineFullV2, candidateFullV2, { sameSessionSet: true })
+assert.equal(defaultPolicyComparison.comparable, false)
+assert.ok(defaultPolicyComparison.warnings.includes('coverage_incomplete'))
+assert.ok(defaultPolicyComparison.patterns.length > 0)
 
-// Re-run the full cohort with an explicit full read. The default reliability scan intentionally
-// reads only the tail of large sessions for interactive latency, so its tail warning is not a
-// release-acceptance proof of the unread head. This acceptance-only path does not change that default.
+// Re-run both versions with an explicit full read. The baseline used a tail policy while the
+// candidate reliability scan now reads DSH sessions fully in its worker; compare this policy
+// transition separately from the full-read cross-version result below.
 const baselineDeepScan = scanFullReliability(baselineReliability, baselineAllSessions, baselineDecoder.decodeSessionWithDiagnostics)
 const candidateDeepScan = scanFullReliability(candidateReliability, candidateAllSessions, decodeSessionWithDiagnostics)
 const baselineDeepV1 = baselineSnapshots.toReliabilitySnapshot(baselineDeepScan.report)
@@ -717,16 +724,16 @@ process.stdout.write(JSON.stringify({
       truncatedEvents: candidateFullV2.coverage.truncatedEvents,
       sourceIntegrityIssues: candidateFullV2.coverage.sourceIntegrityIssues,
     },
-    comparable: fullDiagnosticComparison.comparable,
-    warnings: fullDiagnosticComparison.warnings,
+    comparable: defaultPolicyComparison.comparable,
+    warnings: defaultPolicyComparison.warnings,
     sourceFilesUnchangedDuringScan: true,
-    summary: fullDiagnosticComparison.summary,
-    patternsByKind: summarizeByKind(baselineFullV2.patterns, fullDiagnosticComparison),
+    summary: defaultPolicyComparison.summary,
+    patternsByKind: summarizeByKind(baselineFullV2.patterns, defaultPolicyComparison),
     retryStartedNoActivity: {
       beforeOccurrences: occurrencesOfKind(baselineFullV2.patterns, 'retry_started_no_activity'),
       afterOccurrences: occurrencesOfKind(candidateFullV2.patterns, 'retry_started_no_activity'),
     },
-    interpretation: 'pattern deltas are diagnostic only because the full real-log cohort has incomplete coverage',
+    interpretation: 'baseline tail-policy and candidate full-read coverage differ; this policy transition is intentionally incomparable',
   },
   fullReadAcceptanceOnly: {
     sessions: baselineDeepV2.coverage.discovered,
