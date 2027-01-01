@@ -108,3 +108,14 @@ test('codex: response_item 与 token_usage_record 映射正确', () => {
   // event_msg 是纯噪声，不应落成事件
   assert.equal(drafts.filter((d) => d.kind === 'raw').length, 0)
 })
+
+test('codex: exec 的 cmd 参数用于摘要，不重复显示工具名', () => {
+  const drafts = run(codexSessionAdapter, [json({
+    timestamp: '2026-12-04T00:00:00Z',
+    type: 'response_item',
+    payload: { type: 'function_call', name: 'exec', arguments: '{"cmd":"npm test"}', call_id: 'exec-1' },
+  })])
+  const call = drafts.find((draft) => draft.kind === 'tool.call')!
+  assert.equal(call.data?.['tool'], 'exec')
+  assert.equal(call.data?.['summary'], 'npm test')
+})

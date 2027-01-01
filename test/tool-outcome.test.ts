@@ -220,6 +220,13 @@ test('Agent 卡片: 隐藏思考旁白、去掉重复工具摘要并清理 Markd
   assert.doesNotMatch(html, /exec/, '无有效摘要的重复 exec 行应省略')
 })
 
+test('浏览器显示会话解码器返回的具体错误', () => {
+  const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
+  const helper = source.match(/function throwMetaError\([\s\S]*?\n\}/)![0]
+  assert.throws(() => runInNewContext(`${helper}\nthrowMetaError({ error: 'zstd input is invalid' })`), /会话解码失败：zstd input is invalid/)
+  assert.doesNotThrow(() => runInNewContext(`${helper}\nthrowMetaError({ loading: true })`))
+})
+
 for (const ok of [true, false, undefined]) {
   test(`浏览器瀑布: 无新调用时跨越返回边界更新 ${String(ok)} 结果`, () => {
     const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')

@@ -942,7 +942,14 @@ async function loadStatic() {
   // 轮询到就绪再取 spans/series —— 主线程全程不被冻住。
   // 服务端在构建期间会挂住请求（长轮询），所以这里通常一次就拿到就绪数据；
   // 仍保留重试兜底（例如构建失败后回退）。
-  let m = await api('api/meta')
+  const retryDecode = new URLSearchParams(location.search).get('retry') === '1'
+  let m = await api(retryDecode ? 'api/meta?retry=1' : 'api/meta')
+  if (retryDecode) {
+    const url = new URL(location.href)
+    url.searchParams.delete('retry')
+    history.replaceState(null, '', url.toString())
+  }
+  throwMetaError(m)
   // 快照命中：首屏数据已经可用，索引在后台补（服务端返回 snapshot:true + loading:true）
   const snapshotMode = m.loading === true && m.snapshot === true
   if (snapshotMode) {
@@ -952,6 +959,7 @@ async function loadStatic() {
     while (m.loading === true && tries++ < 3) {
       await sleep(200)
       m = await api('api/meta')
+      throwMetaError(m)
     }
     if (m.loading === true) throw new Error('会话解码超时')
   }
@@ -977,6 +985,10 @@ async function loadStatic() {
   scheduleWindowEvents()
   if (snapshotMode) void pollIndexReady()
   mark('chrome', 'spark', 'waterfall', 'timelineStatic', 'stagefeed')
+}
+
+function throwMetaError(m) {
+  if (typeof m?.error === 'string' && m.error.trim() !== '') throw new Error(`会话解码失败：${m.error}`)
 }
 
 async function refreshStatic() {
@@ -1713,8 +1725,7 @@ function feedOf(name, limit = 3) {
       // 工具名本身已在瀑布和计数中显示；没有额外摘要时不再堆一条重复行。
       const text = plainFeedText(summary)
       if (text) feed.push(['k-tool', `${kindIcon('tool')}<span>${esc(e.data.tool)} · ${esc(text)}</span>`])
-    } else if (e.kind === 'tool.result' && e.data.ok === false) feed.push(['k-err', `${kindIcon('cross')}<span>${esc(String(e.data.error || '').slice(0, 70))}</span>`])
-  }
+    } else if (e.kind === 'tool.result' && e.data.ok === false) feed.push(['k-err', `${kindIcon('cross')}<span>${esc(String(e.data.error || '').slice(0, 70))}</span>`])  }
   return feed.reverse()
 }
 function lastAgentText(name) {
@@ -1916,10 +1927,15 @@ function wfRowHTML(i, s, maxDur, maxEnd) {
   const color = toolDisplayColor(s)
   const summary = distinctToolSummary(s.tool, s.summary)
   return `<div class="wf-row wf-virtual ${failed ? 'is-fail' : ''}" data-i="${i}" data-t="${s.start}" style="top:${i * WF_ROW_H}px" data-tip="${esc(`${s.tool}${summary ? ` · ${summary}` : ''} · ${outcome}${outcomeHelp ? ` · ${outcomeHelp}` : ''} · 开始 ${fmtT1(s.start)} · 耗时 ${ms === null ? '等待结果' : fmtDur(ms)}`)}">
-      <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> <span class="wf-state" style="color:${color}" role="img" aria-label="${esc(s.end === null ? outcome : s.ok === undefined ? '已返回，成败未记录' : outcome)}"${outcomeHelp ? ` title="${esc(outcomeHelp)}"` : ''}>${statusMark}</span>${summary ? ` ${esc(summary.slice(0, 34))}` : ''}</div>
-    <div class="wf-track"><div class="wf-pos" style="left:${posPct}%"></div><div class="wf-bar ${failed ? 'fail' : ''}" style="width:${width}%;background:${color};opacity:${s.end === null ? 1 : 0.78}"></div></div>
+      <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> <span class="wf-state" style="color:${color}" role="img" aria-label="${esc(s.end === null ? outcome : s.ok === undefined ? '已返回，成败未记录' : outcome)}"${outcomeHelp ? ` title="${esc(outcomeHelp)}"` : ''}>${statusMark}</span>${summary ? ` ${esc(summary.slice(0, 34))}` : ''}</div>    <div class="wf-track"><div class="wf-pos" style="left:${posPct}%"></div><div class="wf-bar ${failed ? 'fail' : ''}" style="width:${width}%;background:${color};opacity:${s.end === null ? 1 : 0.78}"></div></div>
     <div class="wf-dur">${ms === null ? '等待结果' : fmtDur(ms)}</div>
   </div>`
+}
+
+function toolSummaryText(tool, summary, limit = 64) {
+  const value = String(summary ?? '').trim()
+  if (!value || value === tool) return ''
+  return value.length > limit ? `${value.slice(0, limit)}…` : value
 }
 
 /** 只渲染视口内的行：从 240 行降到约 20 行，首次渲染不再是一次长任务 */
@@ -2106,8 +2122,7 @@ function eventLine(e) {
       const outcome = toolOutcomeLabel(d.ok)
       const help = toolOutcomeHelp(d.ok)
       return `<b>${esc(e.agent)}</b> ${kindIcon(d.ok === false ? 'cross' : d.ok === true ? 'check' : 'dot')} <span${help ? ` title="${esc(help)}"` : ''}>${outcome} · ${esc(String(d.output || d.error || '').slice(0, 100))}</span>`
-    }
-    case 'message.agent': case 'think': case 'message.user':
+    }    case 'message.agent': case 'think': case 'message.user':
       return `<b>${esc(e.agent || 'user')}</b> <span>${esc(String(d.text || '').slice(0, 120))}</span>`
     case 'status': return `<b>${esc(e.agent)}</b> <span>${esc(d.state)} ${esc(d.reason || '')}</span>`
     case 'edge': return `<b>${esc(e.agent)}</b> ${kindIcon('handoff')} <span>${esc(d.label || '')}</span>`
@@ -2184,12 +2199,12 @@ function renderList() {
     for (const s of list) {
       if (q && !(s.tool + s.summary).toLowerCase().includes(q)) continue
       const ms = s.end === null ? null : s.end - s.start
+      const summary = toolSummaryText(s.tool, s.summary)
       visibleRows.push(s)
       html += `<div class="rrow" data-idx="${visibleRows.length - 1}" data-t="${s.start}">
         <div class="t">${fmtT(s.start)}</div>
         <div class="g" style="color:${toolDisplayColor(s)}">${kindIcon(s.ok === true ? 'tool.call' : s.ok === false ? 'error' : 'dot')}</div>
-        <div class="d"><b>${esc(s.tool)}</b> <span${toolSpanOutcomeHelp(s) ? ` title="${esc(toolSpanOutcomeHelp(s))}"` : ''}>${esc(String(s.summary).slice(0, 64))} · ${ms === null ? '等待结果' : `${toolOutcomeLabel(s.ok)} · ${fmtDur(ms)}`}</span></div></div>`
-    }
+        <div class="d"><b>${esc(s.tool)}</b> <span${toolSpanOutcomeHelp(s) ? ` title="${esc(toolSpanOutcomeHelp(s))}"` : ''}>${esc(String(s.summary).slice(0, 64))} · ${ms === null ? '等待结果' : `${toolOutcomeLabel(s.ok)} · ${fmtDur(ms)}`}</span></div></div>`    }
     $('#rInfo').textContent = `${spans.length} 次工具调用 · 按时间倒序`
   } else {
     const files = Object.entries(state?.files || {})
@@ -2990,7 +3005,11 @@ function bindEvents() {
     speed = Number(e.target.value) || 1
   })
   $('#winChip')?.addEventListener('click', () => resetView())
-  $('#errorRetry')?.addEventListener('click', () => location.reload())
+  $('#errorRetry')?.addEventListener('click', () => {
+    const url = new URL(location.href)
+    url.searchParams.set('retry', '1')
+    location.href = url.toString()
+  })
   $('#onboardOk')?.addEventListener('click', () => hideOnboard())
   $('#onboardClose')?.addEventListener('click', () => hideOnboard())
   $('#onboard')?.addEventListener('click', (e) => {

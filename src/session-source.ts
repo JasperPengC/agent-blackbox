@@ -37,11 +37,15 @@ export type EventSource = {
   partial: boolean
   /** 索引还在后台构建（前端应显示骨架并轮询） */
   loading: boolean
+  /** 原生解码已失败时提供的具体原因 */
+  error?: string
   diagnostics: Diagnostics
   /** 本次构建是否命中磁盘缓存（排障 / 性能验证用） */
   cached?: boolean
   /** 等索引构建完成（服务端长轮询用；NDJSON 源立刻完成） */
   whenReady?: () => Promise<void>
+  /** 仅在明确重试请求时启动一次失败的原生解码 */
+  retry?: () => void
   /** 部分加载时从文件头补的会话信息（goal / 开始时间） */
   head?: SessionHead
   reload(): Index
@@ -420,9 +424,13 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
   let building = false
   let failed: string | undefined
   let resolveReady: (() => void) | null = null
-  const readyPromise = new Promise<void>((resolve) => {
-    resolveReady = resolve
-  })
+  let readyPromise: Promise<void>
+  const resetReadyPromise = (): void => {
+    readyPromise = new Promise<void>((resolve) => {
+      resolveReady = resolve
+    })
+  }
+  resetReadyPromise()
 
   let cachedHit = false
   let diagnostics = createDiagnostics(false)
@@ -446,7 +454,7 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
   }
 
   const start = (): void => {
-    if (building || ready) return
+    if (building || ready || failed !== undefined) return
     building = true
     void (async () => {
       try {
@@ -478,7 +486,7 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
       return diagnostics
     },
     get loading(): boolean {
-      return !ready
+      return !ready && failed === undefined
     },
     get cached(): boolean {
       return cachedHit
@@ -523,7 +531,13 @@ function nativeSource(session: SourceSession, follow: boolean, full = false): Ev
     get error(): string | undefined {
       return failed
     },
-  } as EventSource & { error?: string }
+    retry(): void {
+      if (ready || building || failed === undefined) return
+      failed = undefined
+      resetReadyPromise()
+      start()
+    },
+  }
 }
 
 /** 按路径打开：先看是不是原生会话，否则按 NDJSON 处理。 */
