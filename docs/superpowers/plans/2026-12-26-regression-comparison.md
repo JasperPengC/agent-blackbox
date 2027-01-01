@@ -198,3 +198,13 @@
 - [x] **Step 5: 重跑核心 npm 包与独立插件的本地门禁并更新记录。** 核心 test 312/312、typecheck、build、verify:pack 与 plugin:pack 通过；独立插件 test 10/10、83-file tarball smoke 通过并本地提交 b490952。双语插件 README、CHANGELOG、spec 与 acceptance 同步精确 alpha 兼容范围及剩余 retry 正例门槛。候选本地保留。
 - [ ] **Step 6: 单独满足生产 retry-positive 正例标准。** 阻断项：本轮 1,619 个生产候选中 expected/product positive 均为 0，仍没有一条完整真实 DSH 会话满足匹配 schedule/start key、started 后无同 key assistant activity 且独立 oracle 与产品均命中的条件。隔离 profile 中的一次真实 provider 请求没有产生 retry schedule/start，也不满足该门槛；受控 loopback 正例不能代替。在真实正例出现前，不标记全量发版门槛达成。
 - [x] **Step 7: 复验精确 DSH alpha 兼容范围。** 当前宿主报出的不兼容原因是 `engines.dsh` 范围遗漏 `0.4.1-alpha.1`；官方 alpha 与 RC2 compatibility evaluator 相同，插件使用的 client module loader 入口也未变。仅加入精确 alpha 版本，主仓和独立插件各有清单回归。Node `24.22.3` 下在隔离官方 DSH alpha Web profile 安装独立 tarball，Blackbox 侧栏、面板、reliability route 和宿主浅深主题跟随均实测通过；alpha 桌面实例未独立验收，文档不得扩大成 desktop E2E。生产 retry-positive 门槛仍独立阻断全量发版。
+
+### Task 18: 采用开放 DSH 最低兼容线并分离逐版本证据
+
+**Goal:** 参考 `dsh-mcp-skills-board` 的声明策略，为 DSH 插件声明稳定最低版本而不随每个 prerelease 增补精确范围；README 与验收记录仍逐版本陈列真实证据，不把开放范围描述成未来版本 E2E 保证。只做本地修改与提交，不推送、不发布、不打 tag。
+
+- [x] **Step 1: 核对策略、宿主判定与 registry。** Skills Board 声明 `engines.dsh: >=0.4.0-rc.1`、peer `*`，并将范围与逐版本验收分开。DSH evaluator 优先检查 `engines.dsh`，SemVer 使用 `includePrerelease: true`；2027-01-01 `npm view` 仍显示 `latest` / `next` 为 `0.4.0-rc.2`、`alpha` 为 `0.4.1-alpha.1`。
+- [x] **Step 2: 更新核心集成和独立插件清单及回归。** 两份清单均使用 `engines.dsh: >=0.2.0-rc.2`、`peerDependencies: *`；各自测试和打包脚本锁定声明。此策略保留 Blackbox 自己的最低线，不照搬 Skills Board 的较新最低版本。
+- [x] **Step 3: 更新双语使用说明和本地验收记录。** 插件 README 明确区分声明范围、桌面 runtime `0.3.0-rc.3`、RC2 与 alpha Web profile 的实际证据，并保留 alpha 桌面未验收和生产 retry-positive 缺失的界限；核心双语 CHANGELOG、插件 CHANGELOG 与 acceptance 同步。
+- [x] **Step 4: 复跑核心 npm 包和独立插件门禁。** 核心 `npm test` 312/312、typecheck、build、`verify:pack` 和 `plugin:pack` 通过；独立插件 `npm test` 10/10、83-file `verify:pack` 通过；双仓 `git diff --check` 通过。
+- [x] **Step 5: 复核并分别本地提交。** package、测试、双语文档与 acceptance 的范围一致；完成独立本地提交。不推送、不发布、不打 tag。
