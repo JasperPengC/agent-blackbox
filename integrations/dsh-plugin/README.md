@@ -54,7 +54,7 @@ npm run plugin:install     # 幂等，会先备份 profile
 
 ## DSH 兼容性与验收
 
-- **声明范围**：包清单声明 `engines.dsh: >=0.2.0-rc.2`，不设上限；`peerDependencies` 为 `*`。DSH 优先按 `engines.dsh` 检查宿主版本并包含 prerelease 进行 SemVer 判断。此声明只给出安装兼容下限，不代表未来每个 DSH 版本都已实测通过；宿主 API 变化仍可能需要适配。
+- **声明范围**：包清单声明 `engines.dsh: >=0.2.0-rc.2`，不设上限；`peerDependencies` 为可选 `*`，因为 DSH runtime 由宿主提供，不应在 npm 安装时从 registry 拉取。DSH 优先按 `engines.dsh` 检查宿主版本并包含 prerelease 进行 SemVer 判断。此声明只给出安装兼容下限，不代表未来每个 DSH 版本都已实测通过；宿主 API 变化仍可能需要适配。
 - **逐版本证据**：DSH NEXT `2.0.29-next`（runtime `0.3.0-rc.3`）已在桌面宿主实测。截至 2027-01-01，官方 npm registry 的 `latest` / `next` 均为 `0.4.0-rc.2`，`alpha` 为 `0.4.1-alpha.1`。在 Node `24.22.3` 下，隔离官方 alpha Web profile 安装独立插件 tarball 后，侧栏入口、Blackbox 面板与 reliability 路由均正常加载；把宿主从浅色切到深色后，面板继续显示“跟随宿主”并同步切换。alpha 桌面宿主尚未完成独立桌面实例验收。RC2 桌面宿主已验收 DSH runtime 写出的 retry-positive 会话显示 1/1 卡片、宿主主题跟随，以及约 526 CSS px 窄窗中的非空瀑布和时间线；动态窄窗样本不是受控 fixture。生产日志目前没有真实 retry-positive 样本。
 - 插件自身要求 Node.js `>=22.19`；DSH `0.4.0-rc.2` 与 `0.4.1-alpha.1` 宿主要求 `^24.22.3 || >=26.13.1`
 

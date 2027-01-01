@@ -301,11 +301,13 @@ test('插件清单：dsh 字段声明了 bundle patch 与 web 客户端', () => 
     name: string
     engines?: { dsh?: string }
     peerDependencies?: Record<string, string>
+    peerDependenciesMeta?: Record<string, { optional?: boolean }>
     dsh?: { bundle?: { patch?: string }; client?: { platform?: string } }
   }
   assert.equal(pkg.name, 'dsh-agent-blackbox')
   assert.equal(pkg.engines?.dsh, '>=0.2.0-rc.2')
   assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], '*')
+  assert.equal(pkg.peerDependenciesMeta?.['@deepseek-ai/dsh']?.optional, true)
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh?.client?.platform, 'web')
 
