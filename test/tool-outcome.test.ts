@@ -51,13 +51,33 @@ test('浏览器成本对比: 未定价成本整行展示未知，已定价侧保
 test('浏览器工具瀑布: 未知与等待均有文字且不使用失败样式', () => {
   const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
   const rowFunction = source.match(/function wfRowHTML\([\s\S]*?\n\}/)![0]
+  const summaryFunction = source.match(/function distinctToolSummary\([\s\S]*?\n\}/)![0]
   const context = { WF_ROW_H: 20, toolColor: () => '#123456', fmtT1: String, fmtDur: String, esc: String }
-  for (const [ok, end, label] of [[undefined, 10, '未知'], [undefined, null, '等待结果'], [true, 10, '成功'], [false, 10, '失败']] as const) {
-    const html = runInNewContext(rowFunction + '\nwfRowHTML(0, span, 100, 100)', { ...context, span: { tool: 'shell', summary: 'ls', start: 0, end, ok } }) as string
+  for (const [ok, end, label] of [[undefined, 10, '结果未标明'], [undefined, null, '等待结果'], [true, 10, '成功'], [false, 10, '失败']] as const) {
+    const html = runInNewContext(summaryFunction + '\n' + rowFunction + '\nwfRowHTML(0, span, 100, 100)', { ...context, span: { tool: 'shell', summary: 'ls', start: 0, end, ok } }) as string
     assert.match(html, new RegExp(label))
     if (ok === false) assert.match(html, /is-fail/)
     else assert.doesNotMatch(html, /is-fail/)
   }
+  const duplicate = runInNewContext(summaryFunction + '\n' + rowFunction + '\nwfRowHTML(0, span, 100, 100)', {
+    ...context, span: { tool: 'exec', summary: 'exec', start: 0, end: 10, ok: undefined },
+  }) as string
+  assert.equal((duplicate.match(/exec/g) ?? []).length, 2, 'tool name appears once in the tooltip and once in the row label')
+})
+
+test('浏览器事件列表: 工具名不重复显示为摘要，结果未知明确说明日志未标明', () => {
+  const source = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8')
+  const summaryFunction = source.match(/function distinctToolSummary\([\s\S]*?\n\}/)![0]
+  const lineFunction = source.match(/function eventLine\([\s\S]*?\n\}/)![0]
+  const context = { esc: String, kindIcon: () => '?' }
+  const call = runInNewContext(summaryFunction + '\n' + lineFunction + '\neventLine(event)', {
+    ...context, event: { agent: 'codex', kind: 'tool.call', data: { tool: 'exec', summary: 'exec' } },
+  }) as string
+  assert.equal((call.match(/exec/g) ?? []).length, 1)
+  const result = runInNewContext(summaryFunction + '\n' + lineFunction + '\neventLine(event)', {
+    ...context, event: { agent: 'codex', kind: 'tool.result', data: { output: 'done' } },
+  }) as string
+  assert.match(result, /结果未标明/)
 })
 
 for (const ok of [true, false, undefined]) {

@@ -1486,17 +1486,28 @@ function renderDiagnostics() {
     return
   }
   const d = meta.diagnostics
-  const labels = [`文件读取范围：${meta.coverage === 'tail' || meta.partial ? '尾部窗口' : '完整文件'}`]
-  const fields = [['skippedLines', '丢弃行'], ['salvagedLines', '降级保留'], ['rawEvents', 'raw 事件'], ['truncatedEvents', '原始内容截断']]
-  if (d) for (const [key, label] of fields) if (typeof d[key] === 'number' && d[key] > 0) labels.push(`${label} ${d[key]}`)
+  const labels = [meta.coverage === 'tail' || meta.partial ? '只读取文件尾部' : '已读取完整文件']
+  if (d) {
+    if (typeof d.rawEvents === 'number' && d.rawEvents > 0) {
+      const clipped = typeof d.truncatedEvents === 'number' && d.truncatedEvents > 0
+        ? `（其中 ${d.truncatedEvents} 条内容过长）`
+        : ''
+      labels.push(`原始记录 ${d.rawEvents} 条${clipped}`)
+    } else if (typeof d.truncatedEvents === 'number' && d.truncatedEvents > 0) {
+      labels.push(`内容截短 ${d.truncatedEvents} 条`)
+    }
+    if (typeof d.skippedLines === 'number' && d.skippedLines > 0) labels.push(`跳过 ${d.skippedLines} 行`)
+    if (typeof d.salvagedLines === 'number' && d.salvagedLines > 0) labels.push(`按原文保留 ${d.salvagedLines} 行`)
+  }
   const unmeasured = d && (d.skippedLines === null || d.salvagedLines === null)
-  if (unmeasured) labels.push('行损失未计量')
+  if (unmeasured) labels.push('跳过/原文保留行数未统计')
   $('#diagnosticsSummary').textContent = labels.join(' · ')
   panel.classList.toggle('has-issues', !!d && (d.skippedLines > 0 || d.salvagedLines > 0 || d.truncatedEvents > 0))
   const issues = (d?.issues || []).slice(0, 20)
   $('#diagnosticsBody').innerHTML =
-    (unmeasured ? '<p>原生适配器未计量过滤或降级的行数；文件读取范围仅描述本次读取的文件字节范围。</p>' : '') +
-    (issues.length ? `<ol>${issues.map((issue) => `<li>第 ${esc(issue.line)} 行：${esc(issue.error)}</li>`).join('')}</ol>` : '<p>已观察事件没有解析问题明细。</p>')
+    (d?.rawEvents > 0 ? '<p>原始记录保留在事件列表；超长内容只显示前 4,000 字符。</p>' : '') +
+    (unmeasured ? '<p>这个来源没有统计跳过了几行、又有几行按原文保留。</p>' : '') +
+    (issues.length ? `<ol>${issues.map((issue) => `<li>第 ${esc(issue.line)} 行：${esc(issue.error)}</li>`).join('')}</ol>` : unmeasured ? '' : '<p>没有单独记录的解析问题。</p>')
   panel.hidden = false
 }
 
@@ -1836,15 +1847,22 @@ let wfRows = []
 let lastWfLen = 0
 let wfBound = false
 
+function distinctToolSummary(tool, summary) {
+  const name = String(tool ?? '').trim()
+  const text = String(summary ?? '').trim()
+  return text && text.toLowerCase() !== name.toLowerCase() ? text : ''
+}
+
 function wfRowHTML(i, s, maxDur, maxEnd) {
   const ms = s.end === null ? null : s.end - s.start
   const width = Math.max(0.6, ((ms ?? maxDur * 0.5) / maxDur) * 100)
   const posPct = (s.start / maxEnd) * 100
-  const outcome = s.end === null ? '等待结果' : s.ok === true ? '成功' : s.ok === false ? '失败' : '未知'
+  const outcome = s.end === null ? '等待结果' : s.ok === true ? '成功' : s.ok === false ? '失败' : '结果未标明'
   const failed = s.end !== null && s.ok === false
   const color = s.end === null ? 'var(--text-3)' : s.ok === true ? toolColor(s.tool) : failed ? 'var(--bad)' : 'var(--warn)'
-  return `<div class="wf-row wf-virtual ${failed ? 'is-fail' : ''}" data-i="${i}" data-t="${s.start}" style="top:${i * WF_ROW_H}px" data-tip="${esc(`${s.tool} · ${s.summary} · ${outcome} · 开始 ${fmtT1(s.start)} · 耗时 ${ms === null ? '等待结果' : fmtDur(ms)}`)}">
-    <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> <span style="color:${color}">${outcome}</span> ${esc(String(s.summary).slice(0, 34))}</div>
+  const summary = distinctToolSummary(s.tool, s.summary)
+  return `<div class="wf-row wf-virtual ${failed ? 'is-fail' : ''}" data-i="${i}" data-t="${s.start}" style="top:${i * WF_ROW_H}px" data-tip="${esc(`${s.tool}${summary ? ` · ${summary}` : ''} · ${outcome} · 开始 ${fmtT1(s.start)} · 耗时 ${ms === null ? '等待结果' : fmtDur(ms)}`)}">
+    <div class="wf-label"><b style="color:${color}">${esc(s.tool)}</b> <span style="color:${color}">${outcome}</span>${summary ? ` ${esc(summary.slice(0, 34))}` : ''}</div>
     <div class="wf-track"><div class="wf-pos" style="left:${posPct}%"></div><div class="wf-bar ${failed ? 'fail' : ''}" style="width:${width}%;background:${color};opacity:${s.end === null ? 1 : 0.78}"></div></div>
     <div class="wf-dur">${ms === null ? '等待结果' : fmtDur(ms)}</div>
   </div>`
@@ -2026,9 +2044,12 @@ function rawLineSummary(d) {
 function eventLine(e) {
   const d = e.data || {}
   switch (e.kind) {
-    case 'tool.call': return `<b>${esc(e.agent)}</b> ${esc(d.tool)} <span>${esc(String(d.summary || '').slice(0, 80))}</span>`
+    case 'tool.call': {
+      const summary = distinctToolSummary(d.tool, d.summary)
+      return `<b>${esc(e.agent)}</b> ${esc(d.tool)}${summary ? ` <span>${esc(summary.slice(0, 80))}</span>` : ''}`
+    }
     case 'tool.result':
-      return `<b>${esc(e.agent)}</b> ${kindIcon(d.ok === false ? 'cross' : d.ok === true ? 'check' : 'help')} <span>${d.ok === true ? '成功' : d.ok === false ? '失败' : '未知'} · ${esc(String(d.output || d.error || '').slice(0, 100))}</span>`
+      return `<b>${esc(e.agent)}</b> ${kindIcon(d.ok === false ? 'cross' : d.ok === true ? 'check' : 'help')} <span>${d.ok === true ? '成功' : d.ok === false ? '失败' : '结果未标明'} · ${esc(String(d.output || d.error || '').slice(0, 100))}</span>`
     case 'message.agent': case 'think': case 'message.user':
       return `<b>${esc(e.agent || 'user')}</b> <span>${esc(String(d.text || '').slice(0, 120))}</span>`
     case 'status': return `<b>${esc(e.agent)}</b> <span>${esc(d.state)} ${esc(d.reason || '')}</span>`
