@@ -119,6 +119,8 @@ DSH 会话的“重试”页签按调度、启动和后续活动展示重试证�
 
 “没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影。通过闭合 schema 校验的 DSH catalog marker（包括 compaction 生命周期与 prune、goal change、subagent descriptor、team task、session end-seed 和 delivery acknowledgement，以及历史 team roster/mailbox）也只保留事件类型和原生 seq。嵌套对象按字段白名单完整校验，同一事件 type 任一记录错形状就整类不投影；`compaction/prune` 还要求 shadowed span 与当前 surface 一致，并由紧邻的 replace 事件按 range 和 `sourceEventSeqs` 引用该 span。投影不会带出目标、描述、身份、消息、错误等敏感 payload，也不推断压缩、goal、task 或消息送达结果。未知或关系不完整的 raw 继续计入 opaque coverage。真实生产日志目前仍没有符合正例标准的 retry-positive 会话；受控 DSH 样本不能替代这项真实覆盖。DSH 后续出现模型活动也不代表整个任务成功。
 
+截至 2027-01-01 的候选验收，DSH 专项可靠性扫描在 worker 中完整读取了 101 个本地会话：101 个完整、raw 9,170、opaque/truncated/decoder/source-integrity 均为 0；本机用时约 81 秒。这个专项扫描不改变普通会话浏览的大文件尾读策略，也不代表“所有 runtime”扫描中未扫描的会话已覆盖。
+
 真实会话没有出现某个模式时，不会被当作该模式已验证或已修复；候选版本会把真实覆盖与固定回归用例分开记录在本地验收报告中。
 
 ### 3. 把发现变成可复验的本地回归
