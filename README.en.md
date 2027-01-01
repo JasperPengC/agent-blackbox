@@ -27,7 +27,7 @@
 <p align="center">
   <img src="docs/playback-dark.gif" alt="agent-blackbox replaying a session timeline, tool calls, and event details">
 </p>
-<p align="center"><sub>Synthetic session demo · <a href="docs/playback-light.gif">Watch the light-theme recording</a> · <a href="docs/light.png">Open a static screenshot</a></sub></p>
+<p align="center"><sub>Synthetic multi-agent session · <a href="docs/playback-light.gif">Watch the light-theme recording</a> · <a href="docs/retry-evidence-dark.png">Retry evidence screenshot</a> · <a href="docs/reliability-patterns-dark.png">Reliability page screenshot</a></sub></p>
 
 ## Why Blackbox
 
@@ -113,9 +113,15 @@ Explicit success, explicit failure, unknown results, and calls still waiting for
 
 In DSH sessions, the **Retries** tab shows scheduled, started, and subsequent-activity evidence for each retry, together with provider, delay, failure status, and session/turn/step context. It follows the replay position so future evidence stays hidden, and supports search.
 
+<p align="center"><a href="docs/retry-evidence-dark.png"><img width="900" src="docs/retry-evidence-dark.png" alt="Scheduled, started, and subsequent activity evidence for a synthetic DSH retry"></a></p>
+<p align="center"><sub>Synthetic DSH retry record; later activity is evidence only and does not mean the task succeeded.</sub></p>
+
 ### 2. See recurring issues and evidence coverage
 
 The reliability page groups repeated tool failures, unknown results, and DSH retry record issues across local sessions, with scan coverage shown alongside them. Each pattern links back to its source-session evidence.
+
+<p align="center"><a href="docs/reliability-patterns-dark.png"><img width="900" src="docs/reliability-patterns-dark.png" alt="Reliability scan page showing local coverage and a synthetic tool failure pattern"></a></p>
+<p align="center"><sub>Synthetic single-session example · the page shows scan coverage and the local regression-comparison entry point.</sub></p>
 
 “Not read” does not mean “did not happen.” Tail reads, truncated content, decoding issues, and DSH sources that cannot be read from byte zero through a stable EOF affect coverage. The UI shows those limits instead of presenting an incomplete scan as zero issues. After a DSH retry, only agent `assistant/attempt` and `assistant/message` events count as activity; explicitly marked internal telemetry, including hidden LLM request events, does not. A schema-validated `model/selection` records only a route choice for the next step, not a request or activity; provider/model values are omitted from the projection. Approval and image-offload events are projected only after relationship checks on a stable complete source. DSH catalog markers—including compaction lifecycle and prune, goal changes, subagent descriptors, team tasks, session-end seeds, delivery acknowledgements, and historical team roster/mailbox records—retain only event type and native seq after closed-schema validation. Nested objects use exact field allowlists, and one malformed row rejects the entire event type. A `compaction/prune` additionally requires its shadowed span to match the current surface and an immediately adjacent replace event to cite that span through its range and `sourceEventSeqs`. Projections omit sensitive targets, descriptions, identities, messages, and error payloads; they do not infer compaction, goal, task, or delivery outcomes. Unknown or relationship-incomplete raw events remain in opaque coverage. Production logs still lack a retry-positive session meeting the real-sample criteria; a controlled DSH sample does not replace that evidence. Later model activity does not mean the overall task succeeded.
 

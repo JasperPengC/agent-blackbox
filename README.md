@@ -27,7 +27,7 @@
 <p align="center">
   <img src="docs/playback-dark.gif" alt="agent-blackbox 回放会话时间线、工具调用与事件详情">
 </p>
-<p align="center"><sub>合成会话演示 · <a href="docs/playback-light.gif">查看亮色录屏</a> · <a href="docs/light.png">打开静态截图</a></sub></p>
+<p align="center"><sub>合成多 agent 会话 · <a href="docs/playback-light.gif">查看亮色录屏</a> · <a href="docs/retry-evidence-dark.png">重试证据截图</a> · <a href="docs/reliability-patterns-dark.png">可靠性页面截图</a></sub></p>
 
 ## 为什么需要 Blackbox
 
@@ -113,9 +113,15 @@ bash script/accept-macos-lifecycle.sh
 
 DSH 会话的“重试”页签按调度、启动和后续活动展示重试证据，可查看 provider、等待时间、失败状态与 session/turn/step 上下文。列表跟随回放位置隐藏尚未发生的后续证据，也支持搜索定位。
 
+<p align="center"><a href="docs/retry-evidence-dark.png"><img width="900" src="docs/retry-evidence-dark.png" alt="合成 DSH 重试记录的调度、启动和后续活动证据"></a></p>
+<p align="center"><sub>合成 DSH 重试记录；后续活动只表示观察到证据，不代表任务成功。</sub></p>
+
 ### 2. 看清重复问题与证据边界
 
 可靠性页面会在本机会话中汇总重复工具失败、未知结果和 DSH 重试记录问题，并显示扫描覆盖。每条模式都能回到原会话证据。
+
+<p align="center"><a href="docs/reliability-patterns-dark.png"><img width="900" src="docs/reliability-patterns-dark.png" alt="可靠性模式扫描页面及本机覆盖状态"></a></p>
+<p align="center"><sub>合成单会话示例 · 页面同时显示扫描覆盖与回归比较入口。</sub></p>
 
 “没读到”不会被当成“没有发生”。大型会话的尾部读取、截断内容、解码问题和未能从字节 0 读到稳定 EOF 的 DSH 源文件都会影响 coverage；界面会显示这些限制，不把不完整扫描说成零问题。重试后只有 agent 的 assistant attempt/message 事件算作活动；DSH 明确标记的内部遥测（包括隐藏的 LLM request）不算 agent activity。通过官方 schema 校验的 `model/selection` 只表示下一步路由选择，不代表请求已发生，也不算活动；provider/model 值不会复制到投影中。审批和 image offload 只有在稳定完整源上通过关联校验才会投影。通过闭合 schema 校验的 DSH catalog marker（包括 compaction 生命周期与 prune、goal change、subagent descriptor、team task、session end-seed 和 delivery acknowledgement，以及历史 team roster/mailbox）也只保留事件类型和原生 seq。嵌套对象按字段白名单完整校验，同一事件 type 任一记录错形状就整类不投影；`compaction/prune` 还要求 shadowed span 与当前 surface 一致，并由紧邻的 replace 事件按 range 和 `sourceEventSeqs` 引用该 span。投影不会带出目标、描述、身份、消息、错误等敏感 payload，也不推断压缩、goal、task 或消息送达结果。未知或关系不完整的 raw 继续计入 opaque coverage。真实生产日志目前仍没有符合正例标准的 retry-positive 会话；受控 DSH 样本不能替代这项真实覆盖。DSH 后续出现模型活动也不代表整个任务成功。
 
