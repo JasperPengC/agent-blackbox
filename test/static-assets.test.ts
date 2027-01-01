@@ -34,6 +34,35 @@ test('index.html 引用的入口脚本存在，且带启动兜底', () => {
   assert.match(html, /id="bootSkeleton"|class="boot-skeleton"/, '缺少静态启动骨架')
 })
 
+test('读取完整会话会把 full=1 带到数据请求，并说明读取范围', () => {
+  const app = read('app.js')
+  const start = app.indexOf('function withFile(path) {')
+  const end = app.indexOf('\nasync function api', start)
+  assert.ok(start >= 0 && end > start, '找不到 API URL 构造逻辑')
+  const withFile = new Function('sessionFile', 'location', `${app.slice(start, end)}; return withFile`) as (
+    sessionFile: () => string | null,
+    location: { search: string },
+  ) => (path: string) => string
+
+  const fullRequest = withFile(() => '/sessions/a b.ndjson', { search: '?full=1' })
+  assert.equal(fullRequest('api/meta'), 'api/meta?file=%2Fsessions%2Fa+b.ndjson&full=1')
+  assert.equal(
+    fullRequest('api/sessions?limit=300&offset=0'),
+    'api/sessions?limit=300&offset=0&file=%2Fsessions%2Fa+b.ndjson&full=1',
+  )
+  const retryRequest = new URL(fullRequest('api/retries?at=100&limit=500'), 'http://localhost/')
+  assert.deepEqual(retryRequest.searchParams.getAll('full'), ['1'], '重试请求只能带一个 full 参数')
+  assert.equal(withFile(() => null, { search: '?full=1' })('api/meta'), 'api/meta?full=1')
+  assert.equal(
+    withFile(() => '/sessions/a b.ndjson', { search: '?full=0' })('api/meta'),
+    'api/meta?file=%2Fsessions%2Fa+b.ndjson',
+  )
+  assert.equal(withFile(() => null, { search: '' })('api/meta'), 'api/meta')
+  assert.match(app, /大会话默认只读取末尾 .*读取完整文件可能需要更久/)
+  assert.match(app, /action\.textContent = '读取完整会话'/)
+  assert.match(app, /\['rawEvents', \(count\) => `原始事件 \$\{count\}`\]/)
+})
+
 test('页面引用的样式与图标文件存在', () => {
   for (const name of ['style.css', 'icons.js', 'theme.js', 'tooltip.js', 'pins.js', 'timeline-math.js']) {
     assert.ok(existsSync(new URL(name, `file://${WEB}`)), `缺少 web/${name}`)

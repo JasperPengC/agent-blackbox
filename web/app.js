@@ -181,9 +181,14 @@ async function restoreSavedSession() {
   }
 }
 function withFile(path) {
+  const params = new URLSearchParams()
   const file = sessionFile()
+  if (file !== null && file !== '') params.set('file', file)
+  if (new URLSearchParams(location.search).get('full') === '1') params.set('full', '1')
+  const query = params.toString()
+  if (query === '') return path
   const sep = path.includes('?') ? '&' : '?'
-  return file === null || file === '' ? path : `${path}${sep}file=${encodeURIComponent(file)}`
+  return `${path}${sep}${query}`
 }
 async function api(path) {
   const gen = dataGen
@@ -923,7 +928,7 @@ function disarmLoadingNotice() {
     loadingTimer = null
   }
   const notice = $('#notice')
-  if (notice && $('#noticeAction').textContent !== '加载全部') notice.hidden = true
+  if (notice && $('#noticeAction').textContent !== '读取完整会话') notice.hidden = true
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -1492,10 +1497,10 @@ function showError(err) {
 
 function showPartial() {
   const notice = $('#notice')
-  $('#noticeText').textContent = `这是大会话：默认只加载了最近 ${Math.round((meta.sizeTailBytes ?? 8 * 1024 * 1024) / 1048576)}MB，保证打开速度。`
+  $('#noticeText').textContent = `大会话默认只读取末尾 ${Math.round((meta.sizeTailBytes ?? 8 * 1024 * 1024) / 1048576)} MB。读取完整文件可能需要更久。`
   const action = $('#noticeAction')
   action.hidden = false
-  action.textContent = '加载全部'
+  action.textContent = '读取完整会话'
   action.onclick = () => {
     const url = new URL(location.href)
     url.searchParams.set('full', '1')
@@ -2217,10 +2222,8 @@ async function refreshRetries(force = false) {
   retryError = ''
   retryResponse = { ...retryResponse, loading: true }
   mark('retryList')
-  const params = new URLSearchParams(location.search)
-  const full = params.get('full') === '1' ? '&full=1' : ''
   try {
-    const result = await api(`api/retries?at=${Math.round(currentT)}&limit=500${full}`)
+    const result = await api(`api/retries?at=${Math.round(currentT)}&limit=500`)
     if (mine !== retryRequest || gen !== dataGen) return
     retryResponse = result
     retryError = ''
