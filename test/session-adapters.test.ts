@@ -31,7 +31,9 @@ const outcomes = [
   { name: 'Final output 正文中的退出码不能覆盖成功', output: 'Process exited with code 0\nFinal output:\nProcess exited with code 1\nerror', want: true },
   { name: '结构化错误优先于零退出码', output: { output: 'ok', exit_code: 0, is_error: true }, want: false },
   { name: '结构化退出码可识别', output: { output: 'failed', metadata: { exit_code: 2 } }, want: false },
-  { name: 'JSON 编码执行结果可识别', output: '{"output":"ok","metadata":{"exit_code":0}}', want: true },
+  { name: '结构化返回对象的 success 标记可识别', output: { content: 'ok', success: true }, want: true },
+  { name: '普通 JSON 返回正文里的状态字段不当作执行结果', output: '{"ok":true,"exit_code":0}', want: undefined },
+  { name: 'JSON 编码正文里的退出码不当作执行结果封装', output: '{"output":"ok","metadata":{"exit_code":0}}', want: undefined },
   { name: '布尔成功标识可识别', output: 'ok', extra: { success: true }, want: true },
   { name: '错类型成功标识为未知', output: 'ok', extra: { success: 'true' }, want: undefined },
   { name: '结构化失败优先于矛盾成功标识', output: 'ok', extra: { success: true, is_error: true }, want: false },
@@ -105,4 +107,15 @@ test('codex: response_item 与 token_usage_record 映射正确', () => {
   assert.equal(usage.data?.['out'], 50)
   // event_msg 是纯噪声，不应落成事件
   assert.equal(drafts.filter((d) => d.kind === 'raw').length, 0)
+})
+
+test('codex: exec 的 cmd 参数用于摘要，不重复显示工具名', () => {
+  const drafts = run(codexSessionAdapter, [json({
+    timestamp: '2026-12-04T00:00:00Z',
+    type: 'response_item',
+    payload: { type: 'function_call', name: 'exec', arguments: '{"cmd":"npm test"}', call_id: 'exec-1' },
+  })])
+  const call = drafts.find((draft) => draft.kind === 'tool.call')!
+  assert.equal(call.data?.['tool'], 'exec')
+  assert.equal(call.data?.['summary'], 'npm test')
 })

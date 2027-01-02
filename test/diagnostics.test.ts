@@ -5,9 +5,11 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { emitRaw } from '../src/adapters/types.ts'
+import { createDiagnostics } from '../src/diagnostics.ts'
 import { NdjsonTail } from '../src/ndjson.ts'
+import { buildIndex } from '../src/projector.ts'
 import { createRouter } from '../src/server.ts'
-import { FULL_LOAD_LIMIT, getSessionEvents, openSessionSource } from '../src/session-source.ts'
+import { FULL_LOAD_LIMIT, getSessionEvents, openSessionSource, type EventSource } from '../src/session-source.ts'
 import { buildInWorker } from '../src/session-worker-client.ts'
 import type { Draft, Event } from '../src/schema.ts'
 import type { SourceSession } from '../src/sources.ts'
@@ -134,15 +136,20 @@ test('raw 截断明确记录原长度，只截断展示内容', () => {
   assert.equal(emitted[1]?.data?.['truncated'], undefined)
 })
 
-async function withApi(file: string, run: (get: (path: string) => Promise<any>) => Promise<void>): Promise<void> {
-  const router = createRouter({ file, follow: true })
+async function withApi(
+  file: string,
+  run: (get: (path: string) => Promise<any>) => Promise<void>,
+  sourceFactory: typeof openSessionSource = openSessionSource,
+): Promise<void> {
+  const router = createRouter({ file, follow: true }, sourceFactory)
   const server = createServer(router.handle)
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address() as { port: number }
   const get = async (path: string) => {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, { signal: AbortSignal.timeout(5000) })
-    assert.equal(response.status, 200)
-    return response.json()
+    const body = await response.json()
+    assert.equal(response.status, 200, JSON.stringify(body))
+    return body
   }
   try {
     await run(get)
@@ -238,6 +245,45 @@ test('原生大会话范围按尾部/全部返回，full 不推测未计量行�
     assert.equal(full.diagnostics.salvagedLines, null)
     assert.equal(full.diagnostics.truncatedEvents, 1)
   })
+})
+
+test('会话解码错误通过 metadata 返回具体错误，不伪装成持续加载', async () => {
+  const apiSession = nativeFile('metadata-error')
+  let loading = true
+  let sourceError: string | undefined
+  let retries = 0
+  const readyAfterFailure = new Promise<void>((resolve) => {
+    setTimeout(() => {
+      loading = false
+      sourceError = '模拟会话解码失败'
+      resolve()
+    }, 0)
+  })
+  const failedSource: EventSource = {
+    file: apiSession.file,
+    follow: false,
+    native: true,
+    partial: false,
+    get loading() { return loading },
+    get error() { return sourceError },
+    diagnostics: createDiagnostics(false),
+    whenReady: () => readyAfterFailure,
+    reload: () => buildIndex([], { file: apiSession.file }),
+    retry: () => {
+      retries++
+      loading = false
+      sourceError = undefined
+    },
+  }
+  await withApi(apiSession.file, async (get) => {
+    const meta = await get('/api/meta')
+    assert.equal(meta.loading, false)
+    assert.equal(meta.error, '模拟会话解码失败')
+    const retried = await get('/api/meta?retry=1')
+    assert.equal(retries, 1)
+    assert.equal(retried.loading, false)
+    assert.equal(retried.error, undefined)
+  }, () => failedSource)
 })
 
 test('原生 HTTP 实时追加后的 raw 诊断与可查看事件一致', async () => {

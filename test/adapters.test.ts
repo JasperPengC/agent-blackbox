@@ -152,6 +152,18 @@ test('未知行必须落成 raw，不能丢', () => {
   }
 })
 
+test('codex app-server: commandExecution 缺少 exitCode 时不能默认算成功', () => {
+  const item = (id: string, exitCode?: number | string) => ({
+    method: 'item/completed',
+    params: { item: { type: 'commandExecution', id, aggregatedOutput: 'command output', ...(exitCode === undefined ? {} : { exitCode }) } },
+  })
+  const results = [undefined, '0', 0, 3].map((exitCode, index) => {
+    const drafts = run(codexAdapter, [JSON.stringify(item(`call-${index}`, exitCode))])
+    return drafts.find((draft) => draft.kind === 'tool.result')?.data?.['ok']
+  })
+  assert.deepEqual(results, [undefined, undefined, true, false])
+})
+
 test('自动识别：claude 与 acp 不会互相误判', () => {
   const claudeLines = [
     JSON.stringify({ type: 'system', subtype: 'init', session_id: 'x', model: 'm' }),

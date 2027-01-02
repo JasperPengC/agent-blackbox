@@ -128,7 +128,7 @@ function runtimeOf(file: string): string {
 function metaOf(
   ix: Index,
   follow: boolean,
-  extra: { runtime?: string; partial?: boolean; loading?: boolean; cached?: boolean; diagnostics?: Diagnostics } = {},
+  extra: { runtime?: string; partial?: boolean; loading?: boolean; cached?: boolean; diagnostics?: Diagnostics; error?: string } = {},
 ): Record<string, unknown> {
   const final = ix.events.length > 0 ? seek(ix, ix.duration) : undefined
   const agents = (final?.order ?? []).map((key) => {
@@ -181,6 +181,7 @@ function metaOf(
     coverage: extra.partial === true ? 'tail' : 'full',
     diagnostics: extra.diagnostics,
     loading: extra.loading === true,
+    ...(extra.error === undefined ? {} : { error: extra.error }),
     cached: extra.cached === true,
     spanCount: ix.spans.length,
     usageCount: ix.usagePoints.length,
@@ -337,7 +338,7 @@ export function createRouter(
   }
 
   const maybeWriteSnapshot = (ix: Index, file: string, full: boolean, source: EventSource): void => {
-    if (source.loading || !source.native) return
+    if (source.loading || source.error !== undefined || !source.native) return
     const key = snapKey(file, full)
     if (snapshotBuilt.has(key)) return
     snapshotBuilt.add(key)
@@ -448,6 +449,7 @@ export function createRouter(
       const activeFile = fileParam && allowedFile(fileParam) ? fileParam : opts.file
       const full = url.searchParams.get('full') === '1'
       const source = sourceFor(activeFile, full)
+      if (path === '/api/meta' && url.searchParams.get('retry') === '1') source.retry?.()
       const ix = source.reload()
       if (!source.loading) maybeWriteSnapshot(ix, activeFile, full, source)
 
@@ -548,6 +550,7 @@ export function createRouter(
               loading: source.loading,
               cached: source.cached === true,
               diagnostics: source.diagnostics,
+              ...(source.error === undefined ? {} : { error: source.error }),
             })
             const eventTitle = typeof meta['title'] === 'string' ? meta['title'] : null
             const eventGoal = typeof meta['goal'] === 'string' ? meta['goal'] : null
@@ -577,6 +580,7 @@ export function createRouter(
                     loading: source.loading,
                     cached: source.cached === true,
                     diagnostics: source.diagnostics,
+                    ...(source.error === undefined ? {} : { error: source.error }),
                   })
                   const eventTitle = typeof meta['title'] === 'string' ? meta['title'] : null
                   const eventGoal = typeof meta['goal'] === 'string' ? meta['goal'] : null

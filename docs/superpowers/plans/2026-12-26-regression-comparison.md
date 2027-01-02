@@ -189,15 +189,15 @@
 
 ### Task 17: 审计剩余 DSH opaque 并完成证据支持的安全投影
 
-**Goal:** 对当前仍阻断 coverage 的 raw 类型逐类核对 DSH 官方 schema 与真实上下文，只实现能够证明保留必要语义、且不泄漏敏感 payload 的投影。严格 unknown-event 和不完整源门禁继续 fail closed；生产 retry-positive 作为独立真实样本门槛，不由受控 fixture 替代。只做本地修改与提交，不推送、不发布、不打 tag。
+**Goal:** 对当前仍阻断 coverage 的 raw 类型逐类核对 DSH 官方 schema 与真实上下文，只实现能够证明保留必要语义、且不泄漏敏感 payload 的投影。严格 unknown-event 和不完整源门禁继续 fail closed；生产 retry-positive 独立报告，不由受控 fixture 替代。用户后续明确允许在真实正例尚缺时发布，并将它保留为 issue 到来后补验的已知限制。
 
 - [x] **Step 1: 固定官方 schema 与版本证据。** 2027-01-01（UTC 2026-12-31）复查官方 npm registry：DSH latest/next 为 0.4.0-rc.2，alpha 为 0.4.1-alpha.1，Node engine 为 ^24.22.3 || >=26.13.1；本轮 schema 投影按已验收 RC2 persistence catalog 与嵌套字段约束执行，真实样本形状不外推为未验证版本保证。
 - [x] **Step 2: 逐类审计剩余事件的闭合结构与关系上下文。** 对固定 101-session cohort 的默认与 full raw 逐类审计；compaction/prune 242/242 条满足 current-surface span、紧邻 replace 与 sourceEventSeqs 关系；goal/change 200、subagent/descriptor 44、team/task 20 条按闭 schema 审计。
 - [x] **Step 3: 只实现有证据支持的 marker。** 四类 marker 仅在稳定完整源上按闭合顶层/嵌套 schema、每 type all-or-none 与原生 seq 唯一映射投影为 type+seq；schema 错形、nested unknown 与关系断裂均保留 opaque。定向正反回归与 payload 隐私检查通过，整仓 npm test 311/311。
-- [x] **Step 4: 复跑 coverage、跨版本和 retry 门禁。** DSH 专项 reliability scan 在 worker 中 full-read 101/101、raw 9,170、opaque/truncated/decoder/source-integrity 皆 0；普通 session UI 仍使用 fast-tail。15-session 跨版本 cohort comparable=true/warnings=[]；固定 101-session full-read comparator 两版 comparable=true/warnings=[]，9 fingerprints/430 observations unchanged。生产 retry oracle 1,619 candidates、expected/product positives 0/0、mismatch 0。受控 DSH retry、retry merge、parent/child 与 HTTP oracle 均通过；真实 retry-positive 缺失仍独立阻断发版。
+- [x] **Step 4: 复跑 coverage、跨版本和 retry 门禁。** DSH 专项 reliability scan 在 worker 中 full-read 101/101、raw 9,170、opaque/truncated/decoder/source-integrity 皆 0；普通 session UI 仍使用 fast-tail。15-session 跨版本 cohort comparable=true/warnings=[]；固定 101-session full-read comparator 两版 comparable=true/warnings=[]，9 fingerprints/430 observations unchanged。生产 retry oracle 1,619 candidates、expected/product positives 0/0、mismatch 0。受控 DSH retry、retry merge、parent/child 与 HTTP oracle 均通过；真实 retry-positive 缺失按用户后续决定作为已知限制随版发布。
 - [x] **Step 5: 重跑核心 npm 包与独立插件的本地门禁并更新记录。** 核心 test 312/312、typecheck、build、verify:pack 与 plugin:pack 通过；独立插件 test 10/10、83-file tarball smoke 通过并本地提交 b490952。双语插件 README、CHANGELOG、spec 与 acceptance 同步精确 alpha 兼容范围及剩余 retry 正例门槛。候选本地保留。
-- [ ] **Step 6: 单独满足生产 retry-positive 正例标准。** 阻断项：本轮 1,619 个生产候选中 expected/product positive 均为 0，仍没有一条完整真实 DSH 会话满足匹配 schedule/start key、started 后无同 key assistant activity 且独立 oracle 与产品均命中的条件。隔离 profile 中的一次真实 provider 请求没有产生 retry schedule/start，也不满足该门槛；受控 loopback 正例不能代替。在真实正例出现前，不标记全量发版门槛达成。
-- [x] **Step 7: 复验精确 DSH alpha 兼容范围。** 当前宿主报出的不兼容原因是 `engines.dsh` 范围遗漏 `0.4.1-alpha.1`；官方 alpha 与 RC2 compatibility evaluator 相同，插件使用的 client module loader 入口也未变。仅加入精确 alpha 版本，主仓和独立插件各有清单回归。Node `24.22.3` 下在隔离官方 DSH alpha Web profile 安装独立 tarball，Blackbox 侧栏、面板、reliability route 和宿主浅深主题跟随均实测通过；alpha 桌面实例未独立验收，文档不得扩大成 desktop E2E。生产 retry-positive 门槛仍独立阻断全量发版。
+- [x] **Step 6: 按后续发布决定记录真实 retry-positive 覆盖边界。** 本轮 1,619 个生产候选中 expected/product positive 均为 0，没有一条完整真实 DSH 会话满足 matching schedule/start key、started 后无同 key assistant activity 且独立 oracle 与产品均命中的条件。隔离 profile 中的 provider 请求没有产生 retry schedule/start；受控 loopback 正例也不代替生产证据。用户后续明确决定先发布并在 issue/合适真实样本出现后补验，因此该缺失随版本作为已知限制，不宣称真实生产正例已通过。
+- [x] **Step 7: 复验精确 DSH alpha 兼容范围。** 2027-01-02 使用当前独立插件 `0.4.0` tarball 在 Node `24.22.3` 的隔离 DSH `0.4.1-alpha.2` Web profile 实测：HTTP 200；侧栏入口、`/blackbox/` iframe、执行流、事件、KPI、overview/compare/reliability 路由均可用；页面与控制台错误为 0。独立页面发现 4 个 splitter，左侧 splitter 的键盘调节同步更新 `aria-valuenow`、CSS 变量和布局状态；embed 模式按设计隐藏 splitter。iframe 主题按钮保持“跟随宿主”，宿主动态切换由既有主题回归覆盖。alpha 桌面实例未单独验收；真实生产 retry-positive 缺失按 Step 6 记录为已知限制。
 
 ### Task 18: 采用开放 DSH 最低兼容线并分离逐版本证据
 
