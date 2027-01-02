@@ -197,7 +197,7 @@
 - [x] **Step 4: 复跑 coverage、跨版本和 retry 门禁。** DSH 专项 reliability scan 在 worker 中 full-read 101/101、raw 9,170、opaque/truncated/decoder/source-integrity 皆 0；普通 session UI 仍使用 fast-tail。15-session 跨版本 cohort comparable=true/warnings=[]；固定 101-session full-read comparator 两版 comparable=true/warnings=[]，9 fingerprints/430 observations unchanged。生产 retry oracle 1,619 candidates、expected/product positives 0/0、mismatch 0。受控 DSH retry、retry merge、parent/child 与 HTTP oracle 均通过；真实 retry-positive 缺失按用户后续决定作为已知限制随版发布。
 - [x] **Step 5: 重跑核心 npm 包与独立插件的本地门禁并更新记录。** 核心 test 312/312、typecheck、build、verify:pack 与 plugin:pack 通过；独立插件 test 10/10、83-file tarball smoke 通过并本地提交 b490952。双语插件 README、CHANGELOG、spec 与 acceptance 同步精确 alpha 兼容范围及剩余 retry 正例门槛。候选本地保留。
 - [x] **Step 6: 按后续发布决定记录真实 retry-positive 覆盖边界。** 本轮 1,619 个生产候选中 expected/product positive 均为 0，没有一条完整真实 DSH 会话满足 matching schedule/start key、started 后无同 key assistant activity 且独立 oracle 与产品均命中的条件。隔离 profile 中的 provider 请求没有产生 retry schedule/start；受控 loopback 正例也不代替生产证据。用户后续明确决定先发布并在 issue/合适真实样本出现后补验，因此该缺失随版本作为已知限制，不宣称真实生产正例已通过。
-- [ ] **Step 7: 复验精确 DSH alpha 兼容范围。** 2027-01-01 官方 alpha 从 `0.4.1-alpha.1` 更新到 `0.4.1-alpha.2`；本轮发布候选须重新安装最新 alpha Web profile 并记录实际路由、页面和主题证据。alpha 桌面实例若未实测，文档不扩大成 desktop E2E。真实生产 retry-positive 缺失按 Step 6 记录为已知限制。
+- [x] **Step 7: 复验精确 DSH alpha 兼容范围。** 2027-01-02 使用当前独立插件 `0.4.0` tarball 在 Node `24.22.3` 的隔离 DSH `0.4.1-alpha.2` Web profile 实测：HTTP 200；侧栏入口、`/blackbox/` iframe、执行流、事件、KPI、overview/compare/reliability 路由均可用；页面与控制台错误为 0。独立页面发现 4 个 splitter，左侧 splitter 的键盘调节同步更新 `aria-valuenow`、CSS 变量和布局状态；embed 模式按设计隐藏 splitter。iframe 主题按钮保持“跟随宿主”，宿主动态切换由既有主题回归覆盖。alpha 桌面实例未单独验收；真实生产 retry-positive 缺失按 Step 6 记录为已知限制。
 
 ### Task 18: 采用开放 DSH 最低兼容线并分离逐版本证据
 

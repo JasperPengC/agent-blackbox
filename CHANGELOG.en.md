@@ -9,7 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-## [0.3.1] - 2027-01-01
+## [0.4.0] - 2027-01-02
+
+### Added
+
+- Dashboard splitters resize the side panels and bottom timeline. The narrow inspector drawer can be resized from its left edge, and the phone-width metrics rail from its bottom edge. Visible grips and wider hit areas make them easier to find; keyboard controls adjust or reset each size, preferences stay local, and the center stage fills the remaining space.
 
 ### Fixed
 
@@ -17,6 +21,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Calls with an unrecorded outcome retain their tool-category color; red is reserved for explicit failures, and the status text still says the outcome was not recorded.
 - Tool counts distinguish recorded outcomes from calls still waiting for a result. Diagnostics separate oversized records and unmeasured lines from actual parse issues.
 - Agent cards no longer present thinking narration as progress or repeat tool names and Markdown markers.
+- Choosing “Read full session” now carries the full-read flag into event, tool, retry, and session-list requests. Native decode failures show their concrete error and offer an explicit retry.
 
 ## [0.3.0] - 2027-01-01
 
@@ -34,10 +39,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - DSH zstd coverage detects stray bytes before or after frames, incomplete frames, and files that change during a scan; an incomplete or unstable full source blocks snapshot comparison.
 - The DSH-specific reliability scan reads complete sessions in a background worker for coverage checks. Ordinary session browsing keeps the large-file tail fast path, and sources that do not reach a stable EOF still block complete coverage.
 - The page downloads redacted cases and anonymous snapshots and compares selected snapshots locally in the browser.
-- The DSH session switcher now pages through the full session list so older retry sessions are not hidden by a global 300-item cap. The plugin manifest declares an open `engines.dsh: >=0.2.0-rc.2` floor and an optional `peerDependencies: *`; the host supplies DSH runtime, so npm should not resolve the prerelease-only peer during installation. The host installation floor stays separate from per-version acceptance evidence. The desktop DSH NEXT `0.3.0-rc.3`, official RC2, and alpha `0.4.1-alpha.1` evidence and its limits are listed in the plugin README; the open range does not mean future versions have all passed. Production logs still lack a real retry-positive sample.
+- The DSH session switcher now pages through the full session list so older retry sessions are not hidden by a global 300-item cap. The plugin manifest declares an open `engines.dsh: >=0.2.0-rc.2` floor and an optional `peerDependencies: *`; the host supplies DSH runtime, so npm should not resolve the prerelease-only peer during installation. The host installation floor stays separate from per-version acceptance evidence. The desktop DSH NEXT `0.3.0-rc.3`, official RC2, and alpha `0.4.1-alpha.2` Web-profile evidence and its limits are listed in the plugin README; the open range does not mean future versions have all passed. Production logs still lack a real retry-positive sample.
 - When the DSH host changes themes, an already-visible theme tooltip now updates immediately.
 - A live refresh or completed snapshot index now restores the tool waterfall when calls arrive. Narrow layouts keep the session-comparison entry and provide an expandable analysis rail for token usage, blocking attribution, and session composition; the replay footer reserves room for the timeline.
-- The panel rail adapts to viewport width. On narrow screens the event inspector becomes a drawer, and reliability and retry cards reflow to avoid horizontal overflow.
+- The panel rail adapts to viewport width. On narrow screens the event inspector becomes a drawer, and reliability and retry cards reflow to avoid horizontal overflow. The side panels and timeline can also be resized.
+- The latest DSH alpha, `0.4.1-alpha.2`, passed isolated Web-profile entry, routing, page-error, splitter, and host-theme checks; the alpha desktop instance was not separately accepted, as documented in the plugin README.
 
 ## [0.2.1] - 2026-12-05
 

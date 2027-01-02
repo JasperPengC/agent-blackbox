@@ -2807,6 +2807,7 @@ function openDrawer(data, returnFocus = document.activeElement) {
   $('#drawerBody').textContent = JSON.stringify(data, null, 2)
   $('#drawer').hidden = false
   $('#drawerBackdrop').hidden = false
+  document.body?.classList?.add('drawer-open')
   $('#drawer').focus()
 }
 function closeDrawer() {
@@ -2817,6 +2818,7 @@ function closeDrawer() {
   }
   $('#drawer').hidden = true
   $('#drawerBackdrop').hidden = true
+  document.body?.classList?.remove('drawer-open')
   drawerData = null
   // 关闭后把焦点还给打开它的元素（键盘用户不能"丢焦点"）
   if (wasOpen) {
@@ -3108,6 +3110,7 @@ function bindEvents() {
   })
 
   window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.target?.closest?.('[role="separator"]')) return
     if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault()
       if (isSwitcherOpen()) closeSwitcher()

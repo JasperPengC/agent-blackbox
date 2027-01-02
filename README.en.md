@@ -27,7 +27,7 @@
 <p align="center">
   <img src="docs/playback-dark.gif" alt="agent-blackbox replaying a session timeline, tool calls, and event details">
 </p>
-<p align="center"><sub>Synthetic multi-agent session · <a href="docs/playback-light.gif">Watch the light-theme recording</a> · <a href="docs/retry-evidence-dark.png">Retry evidence screenshot</a> · <a href="docs/reliability-patterns-dark.png">Reliability page screenshot</a></sub></p>
+<p align="center"><sub>Synthetic multi-agent session · <a href="docs/playback-light.gif">Watch the light-theme recording</a> · <a href="docs/retry-evidence-dark.png">Retry evidence screenshot</a> · <a href="docs/reliability-patterns-dark.png">Reliability page screenshot</a> · <a href="docs/panel-layout-dark.png">Resizable panel screenshot</a></sub></p>
 
 ## Why Blackbox
 
@@ -107,7 +107,7 @@ The app can independently inspect and analyze existing sessions, but it does not
 
 ### 1. Replay a session and find the exact event
 
-The replay dashboard keeps session duration, per-call tool timings, and a zoomable timeline visible. The waterfall orders calls by time, and the event inspector searches and displays structured payloads. On narrow screens, the session-comparison entry stays visible; open **Expand analysis** to reach token usage, blocking attribution, and session composition.
+The replay dashboard keeps session duration, per-call tool timings, and a zoomable timeline visible. The waterfall orders calls by time, and the event inspector searches and displays structured payloads. Drag the visible grips to resize the side panels and bottom timeline; the center stage fills the remaining space. On narrow screens, drag the open inspector drawer's left edge to resize it; on phone-width layouts, drag the metrics rail's bottom edge to change its height. Arrow keys fine-tune each size and Home restores its default. Preferences stay on the local device. On narrow screens, the session-comparison entry stays visible; open **Expand analysis** to reach token usage, blocking attribution, and session composition.
 
 Successful results, failed results, returns without an outcome marker, and calls still waiting for a response are counted separately. Some Codex records keep tool output but omit the exit code; those calls are shown as **returned; outcome not recorded**, not counted as success or failure. Failure navigation follows event sequence numbers, so events with identical timestamps remain individually addressable.
 

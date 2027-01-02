@@ -31,6 +31,7 @@ The script links this directory into the DSH profile and enables the bundle.
 - **Live**: sessions that are still being written refresh incrementally
 - **Replay**: timeline zoom and brush, tool waterfall, event inspector; events and
   tools are revealed as playback advances
+- **Layout**: drag visible grips to resize side panels and the bottom timeline; narrow drawers and the phone-width metrics rail remain adjustable, with local size preferences
 - **Attribution**: per-agent tools, tokens, cost and blocking relationships
 - **Overview**: cost ranking across sessions, grouped by runtime and project
 
@@ -54,8 +55,8 @@ coverage instead of being presented as “no issues.”
 ## DSH compatibility and acceptance
 
 - **Declared range:** The package declares `engines.dsh: >=0.2.0-rc.2` with no upper bound and an optional `peerDependencies: *`; the DSH runtime comes from the host and should not be fetched from npm during installation. DSH prioritizes `engines.dsh` for host-version checks and evaluates prereleases. This declaration sets an installation floor; it does not mean every future DSH version has passed hands-on testing, and host API changes may still require an adapter update.
-- **Per-version evidence:** DSH NEXT `2.0.29-next` (runtime `0.3.0-rc.3`) was tested in the desktop host. As checked on 2027-01-01, the official npm registry lists `0.4.0-rc.2` as both `latest` and `next`, and `0.4.1-alpha.1` as `alpha`. Under Node `24.22.3`, an isolated official alpha Web profile installed the standalone plugin tarball; its sidebar entry, Blackbox panel, and reliability route loaded. After switching the host from light to dark, the panel still reported “Follow host” and switched with it. The alpha desktop host has not had a separate desktop-instance acceptance. The RC2 desktop host passed a runtime-written retry-positive card (1/1), host-theme following, and a non-empty waterfall and timeline at about 526 CSS px; the changing narrow-window session was not a controlled fixture. Production logs still have no real retry-positive sample.
-- The plugin itself requires Node.js `>=22.19`; DSH `0.4.0-rc.2` and `0.4.1-alpha.1` hosts require `^24.22.3 || >=26.13.1`
+- **Per-version evidence:** DSH NEXT `2.0.29-next` (runtime `0.3.0-rc.3`), official `0.4.0-rc.2`, and the latest `0.4.1-alpha.2` Web profile have been checked. Alpha.2 passed isolated tarball install, sidebar entry, `/blackbox/` iframe, overview/compare/reliability routes, zero page/console errors, and standalone splitter keyboard adjustment on Node `24.22.3`; embed mode hides splitters by design. The iframe theme control remains “Follow host”; dynamic host switching is covered by the existing theme regression suite. The alpha desktop host was not accepted separately; production logs still have no real retry-positive sample.
+- The plugin itself requires Node.js `>=22.19`; DSH `0.4.0-rc.2` and `0.4.1-alpha.2` hosts require `^24.22.3 || >=26.13.1`
 
 ## Known limitations
 

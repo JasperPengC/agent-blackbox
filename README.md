@@ -27,7 +27,7 @@
 <p align="center">
   <img src="docs/playback-dark.gif" alt="agent-blackbox 回放会话时间线、工具调用与事件详情">
 </p>
-<p align="center"><sub>合成多 agent 会话 · <a href="docs/playback-light.gif">查看亮色录屏</a> · <a href="docs/retry-evidence-dark.png">重试证据截图</a> · <a href="docs/reliability-patterns-dark.png">可靠性页面截图</a></sub></p>
+<p align="center"><sub>合成多 agent 会话 · <a href="docs/playback-light.gif">查看亮色录屏</a> · <a href="docs/retry-evidence-dark.png">重试证据截图</a> · <a href="docs/reliability-patterns-dark.png">可靠性页面截图</a> · <a href="docs/panel-layout-dark.png">可调整面板截图</a></sub></p>
 
 ## 为什么需要 Blackbox
 
@@ -107,7 +107,7 @@ bash script/accept-macos-lifecycle.sh
 
 ### 1. 回放一次会话，找到具体事件
 
-回放区保留会话时长、工具调用耗时和可缩放时间轴；工具瀑布按时间展示每次调用，事件检查器可以搜索并查看结构化 payload。窄屏下会话对比入口仍可见，Token 曲线、阻塞归因与会话构成可从“展开分析”访问。
+回放区保留会话时长、工具调用耗时和可缩放时间轴；工具瀑布按时间展示每次调用，事件检查器可以搜索并查看结构化 payload。拖动可见把手可调整左右面板和底部时间线，中间主区自动填满剩余空间；窄屏右栏展开为抽屉后，可拖左边缘调宽，手机宽度下顶部指标栏可拖底边调高。键盘方向键可微调，Home 恢复默认；布局偏好保存在本机。窄屏下会话对比入口仍可见，Token 曲线、阻塞归因与会话构成可从“展开分析”访问。
 
 成功、失败、已有返回但没有成败标记、仍在等待返回会分开统计。Codex 的部分工具记录只保存返回内容，不保存退出码；这类调用会显示“已返回（成败未记录）”，不会被算作成功或失败。失败导航按事件序号逐条定位，即使多个事件拥有相同时间戳也不会跳错。
 

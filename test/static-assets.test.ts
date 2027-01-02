@@ -60,7 +60,7 @@ test('读取完整会话会把 full=1 带到数据请求，并说明读取范围
   assert.equal(withFile(() => null, { search: '' })('api/meta'), 'api/meta')
   assert.match(app, /大会话默认只读取末尾 .*读取完整文件可能需要更久/)
   assert.match(app, /action\.textContent = '读取完整会话'/)
-  assert.match(app, /\['rawEvents', \(count\) => `原始事件 \$\{count\}`\]/)
+  assert.match(app, /`超长记录：\$\{d\.truncatedEvents\} 条（仅显示前 4,000 字符）`/)
 })
 
 test('页面引用的样式与图标文件存在', () => {
